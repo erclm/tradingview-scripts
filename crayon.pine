@@ -1,0 +1,173 @@
+// This Pine Script code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © thelimabeanman
+
+//@version=6
+indicator("Crayon", shorttitle="Crayon", overlay=true, behind_chart=false, max_labels_count=200, max_lines_count=2)
+
+const string PROFILE = "Market"
+const string WICKS = "Wick rejections"
+const string CONTEXT = "Cold Ribbon · optional"
+const string SWINGS = "Swing highs and lows"
+const string STYLE = "Appearance"
+
+string market = input.string("Auto", "Market", options=["Auto", "Stock Swing", "Crypto"], group=PROFILE,
+     tooltip="Auto uses Stock Swing for stocks, funds, indices and depositary receipts, Crypto for crypto symbols, and balanced settings otherwise. Override for a misclassified feed.")
+bool manual = input.bool(false, "Override wick and swing settings", group=PROFILE,
+     tooltip="The Data Window shows the active values. The dimmed fields are manual defaults. Turn this on to set your own sensitivity.")
+bool includeGaps = input.bool(true, "Mark failed stock gaps on 1D", group=PROFILE, active=market != "Crypto",
+     tooltip="G marks a daily stock open at least 0.15 prior ATR beyond the recent extreme that closes back through it in the opposite half of the candle. The range filter still applies. A long wick is optional for a gap.")
+bool requireSweep = input.bool(true, "Require a sweep and close back inside", group=WICKS,
+     tooltip="A top must trade above the previous highs and close below that level. A bottom must trade below the previous lows and close above. Turn off to check long wicks anywhere.")
+int sweepInput = input.int(8, "Previous candles", minval=1, maxval=500, group=WICKS, active=manual, display=display.none)
+float wickInput = input.float(35, "Minimum wick (% of range)", minval=1, maxval=100, step=5, group=WICKS, active=manual, display=display.none,
+     tooltip="A top must also close in the lower half of the candle. A bottom must close in the upper half. A midpoint close cannot mark either side.")
+float rangeInput = input.float(0.75, "Minimum range (prior ATR)", minval=0, step=0.05, group=WICKS, active=manual, display=display.none,
+     tooltip="Uses the previous candle’s 14-bar ATR so a large wick cannot raise its own threshold. Set to 0 to disable.")
+
+string trendFilter = input.string("All", "Rejections", options=["All", "With trend", "Against trend"], group=CONTEXT, display=display.none,
+     tooltip="With trend keeps bottoms in bull trends and tops in bear trends. Against trend reverses that. Both skip neutral bars. Swing structure is always independent.")
+bool linked = trendFilter != "All"
+float trendSource = input.source(close, "Cold Ribbon plot", group=CONTEXT, active=linked, display=display.none,
+     tooltip="Add Cold Ribbon to this chart and choose its Trend state plot here. Leave Rejections on All to use Crayon alone.")
+
+int leftInput = input.int(6, "Bars before / after", minval=1, maxval=500, group=SWINGS, inline="pivot", active=manual, display=display.none)
+int rightInput = input.int(2, "", minval=1, maxval=100, group=SWINGS, inline="pivot", active=manual, display=display.none,
+     tooltip="The second number is how many later candles must close. The mark appears at the swing price on the confirmation bar. Equal highs or lows use the last touch.")
+string swingMarks = input.string("Dots", "Swing marks", options=["Dots", "Structure", "Off"], group=SWINGS, display=display.none,
+     tooltip="Structure compares each high to the previous high and each low to the previous low. H/L = first, HH/HL = higher, LH/LL = lower, EH/EL = equal.")
+bool showLevels = input.bool(true, "Extend latest unbroken levels", group=SWINGS)
+bool showBreaks = input.bool(false, "Mark closing breaks", group=SWINGS)
+
+color topColor = input.color(#D86968, "Top / bottom", group=STYLE, inline="color")
+color bottomColor = input.color(#269B83, "", group=STYLE, inline="color")
+bool showStrokes = input.bool(true, "Mark rejections", group=STYLE)
+bool tintBars = input.bool(false, "Color rejection candles", group=STYLE)
+string guides = input.string("Off", "Every candle", options=["Off", "High / low", "Body edges"], group=STYLE, display=display.none,
+     tooltip="Adds fine dots to both ends of every closed candle. These are visual guides only and do not create alerts.")
+
+// Keep market selection consistent with Cold Ribbon. The profile only reads chart metadata.
+int seconds = timeframe.isticks ? 0 : timeframe.in_seconds()
+bool crypto = market == "Crypto" or (market == "Auto" and syminfo.type == "crypto")
+bool stock = market == "Stock Swing" or (market == "Auto" and (syminfo.type == "stock" or syminfo.type == "fund" or syminfo.type == "index" or syminfo.type == "dr"))
+bool stockDaily = stock and seconds == 86400
+// Previous bars, wick %, minimum range in prior ATR, swing left, swing right.
+[sweepBars, wickPct, minRange, leftBars, rightBars] = switch
+    manual => [sweepInput, wickInput, rangeInput, leftInput, rightInput]
+    crypto and seconds <= 900 => [16, 40.0, 0.90, 9, 3]
+    crypto and seconds <= 3600 => [12, 35.0, 0.85, 8, 2]
+    crypto and seconds <= 14400 => [9, 35.0, 0.80, 6, 2]
+    crypto => [10, 35.0, 0.75, 6, 2]
+    stockDaily => [10, 30.0, 0.65, 6, 2]
+    => [8, 35.0, 0.75, 6, 2]
+
+// Both lookbacks exclude this candle. A wick can qualify as soon as the candle closes.
+float priorHigh = ta.highest(high[1], sweepBars)
+float priorLow = ta.lowest(low[1], sweepBars)
+float priorAtr = ta.atr(14)[1]
+float bodyTop = math.max(open, close)
+float bodyBottom = math.min(open, close)
+float span = high - low
+float minWick = span * wickPct / 100.0
+bool enoughRange = span > 0 and (minRange == 0 or (priorAtr > 0 and span >= priorAtr * minRange))
+bool sweepHigh = bar_index >= sweepBars and high > priorHigh and close < priorHigh
+bool sweepLow = bar_index >= sweepBars and low < priorLow and close > priorLow
+
+if linked and not na(trendSource) and trendSource != 1 and trendSource != -1 and trendSource != 0
+    runtime.error("Select Cold Ribbon → Trend state in Cold Ribbon plot, or set Rejections to All.")
+int bottomTrend = trendFilter == "With trend" ? 1 : -1
+bool topAllowed = not linked or trendSource == -bottomTrend
+bool bottomAllowed = not linked or trendSource == bottomTrend
+bool topSetup = barstate.isconfirmed and topAllowed and enoughRange and close < hl2
+bool bottomSetup = barstate.isconfirmed and bottomAllowed and enoughRange and close > hl2
+bool checkGap = stockDaily and includeGaps and priorAtr > 0
+bool gapTop = checkGap and topSetup and sweepHigh and open - priorHigh >= 0.15 * priorAtr
+bool gapBottom = checkGap and bottomSetup and sweepLow and priorLow - open >= 0.15 * priorAtr
+bool topReject = gapTop or (topSetup and high - bodyTop >= minWick and (not requireSweep or sweepHigh))
+bool bottomReject = gapBottom or (bottomSetup and bodyBottom - low >= minWick and (not requireSweep or sweepLow))
+
+// Test the candidate against disjoint left and right windows. A tied later touch delays confirmation.
+float leftHigh = ta.highest(high, leftBars)
+float leftLow = ta.lowest(low, leftBars)
+float rightHigh = ta.highest(high, rightBars)
+float rightLow = ta.lowest(low, rightBars)
+float pivotHigh = high[rightBars]
+float pivotLow = low[rightBars]
+bool ready = barstate.isconfirmed and bar_index >= leftBars + rightBars
+bool newHigh = ready and pivotHigh >= leftHigh[rightBars + 1] and pivotHigh > rightHigh
+bool newLow = ready and pivotLow <= leftLow[rightBars + 1] and pivotLow < rightLow
+
+// Test the previous levels before replacing them. A wick through one never counts as a break.
+var float activeHigh = na
+var float activeLow = na
+var float lastHigh = na
+var float lastLow = na
+var line highLine = na
+var line lowLine = na
+bool breakUp = barstate.isconfirmed and close > activeHigh
+bool breakDown = barstate.isconfirmed and close < activeLow
+float brokenHigh = breakUp ? activeHigh : na
+float brokenLow = breakDown ? activeLow : na
+
+if breakUp or newHigh
+    line.delete(highLine)
+    highLine := na
+    activeHigh := na
+if breakDown or newLow
+    line.delete(lowLine)
+    lowLine := na
+    activeLow := na
+
+if newHigh
+    if swingMarks == "Structure"
+        string tag = na(lastHigh) ? "H" : pivotHigh > lastHigh ? "HH" : pivotHigh < lastHigh ? "LH" : "EH"
+        label.new(bar_index, pivotHigh, tag, style=label.style_label_down, color=color.new(topColor, 90), textcolor=topColor, size=size.small,
+             tooltip="High " + str.tostring(pivotHigh, format.mintick) + " · confirmed " + str.tostring(rightBars) + " bars later")
+    if showLevels
+        highLine := line.new(bar_index, pivotHigh, bar_index + 1, pivotHigh, extend=extend.right, color=color.new(topColor, 32), style=line.style_dotted)
+    lastHigh := pivotHigh
+    activeHigh := pivotHigh
+
+if newLow
+    if swingMarks == "Structure"
+        string tag = na(lastLow) ? "L" : pivotLow > lastLow ? "HL" : pivotLow < lastLow ? "LL" : "EL"
+        label.new(bar_index, pivotLow, tag, style=label.style_label_up, color=color.new(bottomColor, 90), textcolor=bottomColor, size=size.small,
+             tooltip="Low " + str.tostring(pivotLow, format.mintick) + " · confirmed " + str.tostring(rightBars) + " bars later")
+    if showLevels
+        lowLine := line.new(bar_index, pivotLow, bar_index + 1, pivotLow, extend=extend.right, color=color.new(bottomColor, 32), style=line.style_dotted)
+    lastLow := pivotLow
+    activeLow := pivotLow
+
+// Positions and timestamps match the information available at each close. No backdated markers.
+bool tips = guides != "Off" and barstate.isconfirmed
+plot(tips ? (guides == "High / low" ? high : bodyTop) : na, "Candle top", color.new(topColor, 35), 2, plot.style_circles, display=display.pane)
+plot(tips ? (guides == "High / low" ? low : bodyBottom) : na, "Candle bottom", color.new(bottomColor, 35), 2, plot.style_circles, display=display.pane)
+plotchar(showStrokes and topReject and not gapTop ? high : na, "Top rejection", "━", location.absolute, topColor, size=size.small, display=display.pane)
+plotchar(showStrokes and bottomReject and not gapBottom ? low : na, "Bottom rejection", "━", location.absolute, bottomColor, size=size.small, display=display.pane)
+plotchar(showStrokes and gapTop, "Failed gap up", "G", location.abovebar, topColor, size=size.tiny, display=display.pane)
+plotchar(showStrokes and gapBottom, "Failed gap down", "G", location.belowbar, bottomColor, size=size.tiny, display=display.pane)
+barcolor(tintBars ? (topReject ? topColor : bottomReject ? bottomColor : na) : na)
+plot(newHigh ? pivotHigh : na, "Swing high", swingMarks == "Dots" ? topColor : na, 3, plot.style_circles, display=display.pane + display.data_window)
+plot(newLow ? pivotLow : na, "Swing low", swingMarks == "Dots" ? bottomColor : na, 3, plot.style_circles, display=display.pane + display.data_window)
+plot(brokenHigh, "Broken high", showBreaks ? bottomColor : na, 3, plot.style_cross, display=display.pane + display.data_window)
+plot(brokenLow, "Broken low", showBreaks ? topColor : na, 3, plot.style_cross, display=display.pane + display.data_window)
+plot(activeHigh, "Active high", display=display.data_window)
+plot(activeLow, "Active low", display=display.data_window)
+plot(sweepBars, "Sweep lookback", display=display.data_window, precision=0)
+plot(wickPct, "Minimum wick %", display=display.data_window, precision=0)
+plot(minRange, "Minimum range in ATR", display=display.data_window, precision=2)
+plot(leftBars, "Bars before swing", display=display.data_window, precision=0)
+plot(rightBars, "Confirmation bars", display=display.data_window, precision=0)
+
+alertcondition(topReject, "Top rejection", "Crayon · {{ticker}} {{interval}} · Rejected high {{high}}, closed at {{close}}")
+alertcondition(bottomReject, "Bottom rejection", "Crayon · {{ticker}} {{interval}} · Rejected low {{low}}, closed at {{close}}")
+alertcondition(gapTop or gapBottom, "Failed stock gap", "Crayon · {{ticker}} {{interval}} · Failed opening gap from {{open}}, closed at {{close}}")
+alertcondition(newHigh, "Swing high confirmed", 'Crayon · {{ticker}} {{interval}} · Swing high {{plot("Swing high")}} confirmed at {{close}}')
+alertcondition(newLow, "Swing low confirmed", 'Crayon · {{ticker}} {{interval}} · Swing low {{plot("Swing low")}} confirmed at {{close}}')
+alertcondition(breakUp, "Close above swing high", 'Crayon · {{ticker}} {{interval}} · Closed at {{close}} above {{plot("Broken high")}}')
+alertcondition(breakDown, "Close below swing low", 'Crayon · {{ticker}} {{interval}} · Closed at {{close}} below {{plot("Broken low")}}')
+
+// One TradingView alert can monitor both sides. A gap that also has a large wick sends once.
+if topReject or bottomReject
+    string event = gapTop ? "Failed gap up" : gapBottom ? "Failed gap down" : topReject ? "Top rejection" : "Bottom rejection"
+    string extreme = str.tostring(topReject ? high : low, format.mintick)
+    alert("Crayon · " + syminfo.ticker + " " + timeframe.period + " · " + event + " at " + extreme + " · Close " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)
