@@ -5,161 +5,140 @@
 indicator("Crayon", shorttitle="Crayon", overlay=true, behind_chart=false)
 
 string market = input.string("Auto", "Market", options=["Auto", "Stock Swing", "Crypto"], display=display.none,
-     tooltip="Auto uses the chart type and interval for the prior swing window. It only affects the optional next-test context. The three candle colors use the same rules on every market.")
-color highInk = input.color(#FF658F, "Failed rally")
-color lowInk = input.color(#23D9C1, "Failed selloff")
-color goldInk = input.color(#F6B442, "Range shock")
+     tooltip="Auto recognizes stocks, funds, indices and depositary receipts. Equity charts use five bars for turns and the mean of ten true ranges. Crypto and other feeds use ten bars and the median. Use Stock Swing to override a proxy feed.")
+bool live = input.bool(true, "Preview the open candle", display=display.none,
+     tooltip="A pale body and colored outline show what would qualify at the current price. The color can change or vanish until the close. Alerts always wait for the close.")
+bool breaks = input.bool(true, "Include strong range breaks", display=display.none,
+     tooltip="Off leaves just rejected highs and reclaimed lows. The setting also controls break alerts.")
+color highInk = input.color(#F33D79, "High rejected", inline="turn")
+color lowInk = input.color(#00C5A0, "Low reclaimed", inline="turn")
+color upInk = input.color(#3787FF, "Break up", inline="break")
+color downInk = input.color(#F46B35, "Break down", inline="break")
 
-// Context only. The prior swing excludes this bar.
-int seconds = timeframe.isticks ? 0 : timeframe.in_seconds()
-bool crypto = market == "Crypto" or (market == "Auto" and syminfo.type == "crypto")
-bool stock = market == "Stock Swing" or (market == "Auto" and (syminfo.type == "stock" or syminfo.type == "fund" or syminfo.type == "index" or syminfo.type == "dr"))
-bool stockDaily = stock and seconds == 86400
-int sweepBars = crypto ? (seconds <= 900 ? 16 : seconds <= 3600 ? 12 : seconds <= 14400 ? 9 : 10) : stockDaily ? 10 : 8
-float priorHigh = ta.highest(high[1], sweepBars)
-float priorLow = ta.lowest(low[1], sweepBars)
-float atr14 = ta.atr(14)
-float priorAtr = atr14[1]
-float bodyTop = math.max(open, close)
-float bodyBottom = math.min(open, close)
+// Prior bars only. A gap counts as movement. No volume or higher-timeframe data required.
+bool equityFeed = syminfo.type == "stock" or syminfo.type == "fund" or syminfo.type == "index" or syminfo.type == "dr"
+bool stock = market == "Stock Swing" or (market == "Auto" and equityFeed)
+int swingBars = stock ? 5 : 10
+float upper = ta.highest(high[1], swingBars)
+float lower = ta.lowest(low[1], swingBars)
+float ceiling = ta.highest(high[1], 10)
+float floorPrice = ta.lowest(low[1], 10)
+float tr = ta.tr(true)
+float average = ta.sma(tr[1], 10)
+float typical = ta.median(tr[1], 10)
+float unit = stock ? average : typical
+bool ready = bar_index >= 10 and unit > 0 and upper > lower
+
 float span = high - low
-bool sweepHigh = bar_index >= sweepBars and high > priorHigh and close < priorHigh
-bool sweepLow = bar_index >= sweepBars and low < priorLow and close > priorLow
+bool nearLow = span > 0 and 3.0 * (close - low) <= span
+bool nearHigh = span > 0 and 3.0 * (high - close) <= span
+bool ranHigh = ready and high > upper
+bool ranLow = ready and low < lower
 
-// A short swing can fail inside a wider range. Either a return to the 25 EMA or a
-// 4 ATR leg from the older window qualifies. The two windows never overlap.
-var float ema25 = na
-var float ema100 = na
-ema25 := na(ema25[1]) ? close : ema25[1] + (2.0 / 26.0) * (close - ema25[1])
-ema100 := na(ema100[1]) ? close : ema100[1] + (2.0 / 101.0) * (close - ema100[1])
-float recentHigh = ta.highest(high, 2)
-float recentLow = ta.lowest(low, 2)
-float high12 = ta.highest(high, 12)
-float low12 = ta.lowest(low, 12)
-float olderHigh = ta.highest(high[12], 36)
-float olderLow = ta.lowest(low[12], 36)
-float shortHigh = recentHigh[1]
-float shortLow = recentLow[1]
-float upperWick = high - bodyTop
-float lowerWick = bodyBottom - low
-float finish = span > 0 ? (close - low) / span : 0.5
+// Price must get back inside and finish at the opposite end of the candle.
+// A dominant wick can also reject a level on a 24-hour feed. Ignore tiny pins.
+bool highWick = not stock and span >= 0.5 * unit and high - math.max(open, close) >= 0.5 * span
+bool lowWick = not stock and span >= 0.5 * unit and math.min(open, close) - low >= 0.5 * span
+bool oneHigh = ranHigh and close < upper and nearLow and (high - close >= unit or highWick)
+bool oneLow = ranLow and close > lower and nearHigh and (close - low >= unit or lowWick)
 
-// Compute the next candle’s test from information available at this close.
-// The preview rounds outward to a tick. Detection uses the exact underlying thresholds.
-bool hasContext = bar_index >= 99 and atr14 > 0
-bool falling = hasContext and ema100 - ema25 >= atr14 and ema100 < ema100[6]
-bool rising = hasContext and ema25 - ema100 >= atr14 and ema100 > ema100[6]
-float rallyFloor = math.max(low12 + 1.25 * atr14, olderHigh - low12 >= 4 * atr14 ? low12 : ema25)
-float selloffCeiling = math.min(high12 - 1.25 * atr14, high12 - olderLow >= 4 * atr14 ? high12 : ema25)
-bool rally = falling[1] and high > shortHigh and high >= rallyFloor[1]
-bool selloff = rising[1] and low < shortLow and low <= selloffCeiling[1]
+// Allow exactly one more candle. It must keep the extreme intact and close
+// through the other end of the first candle. Never color a previous candle.
+bool twoHigh = ranHigh[1] and not oneHigh[1] and high <= high[1] and close < low[1] and close < upper[1] and nearLow and high[1] - close >= unit[1]
+bool twoLow = ranLow[1] and not oneLow[1] and low >= low[1] and close > high[1] and close > lower[1] and nearHigh and close - low[1] >= unit[1]
 
-// Same-bar rejection or a failed breakout on the next close. Never move a two-bar
-// signal back to the probe. Ignore another failure on that side for five bars.
-bool hardTop = rally and close < shortHigh and close < ema100[1] and finish <= 0.30 and upperWick >= 0.45 * span and span >= 0.75 * priorAtr
-bool hardBottom = selloff and close > shortLow and close > ema100[1] and finish >= 0.70 and lowerWick >= 0.45 * span and span >= 0.75 * priorAtr
-bool probeTop = rally and span > 0 and upperWick >= 0.20 * span and not hardTop
-bool probeBottom = selloff and span > 0 and lowerWick >= 0.20 * span and not hardBottom
-bool pairTop = probeTop[1] and high <= high[1] and close < low[1] and close < shortHigh[1] and close < ema100[2] and finish <= 0.30 and high[1] - low >= priorAtr[1]
-bool pairBottom = probeBottom[1] and low >= low[1] and close > high[1] and close > shortLow[1] and close > ema100[2] and finish >= 0.70 and high - low[1] >= priorAtr[1]
-var int lastRally = na
-var int lastSelloff = na
-bool allowRally = na(lastRally) or bar_index - lastRally > 5
-bool allowSelloff = na(lastSelloff) or bar_index - lastSelloff > 5
-bool failedRally = barstate.isconfirmed and allowRally and (hardTop or pairTop)
-bool failedSelloff = barstate.isconfirmed and allowSelloff and (hardBottom or pairBottom)
-bool failure = failedRally or failedSelloff
-bool paired = (failedRally and not hardTop) or (failedSelloff and not hardBottom)
-float rejected = failedRally ? (paired ? high[1] : high) : failedSelloff ? (paired ? low[1] : low) : na
-float trigger = failedRally ? (paired ? low[1] : low) : failedSelloff ? (paired ? high[1] : high) : na
+// A wide candle alone says nothing about which side kept the level.
+bool expanded = ready and breaks and tr >= 1.5 * unit
+bool brokeUp = expanded and close > ceiling and nearHigh
+bool brokeDown = expanded and close < floorPrice and nearLow
 
-// Normalize volatility by price before comparing with the earlier 500 observations.
-// For a two-bar rejection, use the volatility known before the first bar.
-// This flag describes risk in either direction. It is not a confidence score.
-float relativeAtr = close > 0 ? atr14 / close : na
-float normal = ta.median(relativeAtr[1], 500)
-float nextHeat = bar_index >= 513 and normal > 0 ? relativeAtr / normal : na
-float heat = nextHeat[1]
-float probeHeat = paired ? heat[1] : heat
-bool stressed = failure and probeHeat >= 1.50
-bool watchHigh = barstate.isconfirmed and allowRally and probeTop and heat >= 1.50 and sweepHigh and span >= 0.75 * priorAtr and not failure
-bool watchLow = barstate.isconfirmed and allowSelloff and probeBottom and heat >= 1.50 and sweepLow and span >= 0.75 * priorAtr and not failure
+// Only the chosen event consumes its cooldown. Opposite events stay available.
+var int lastHigh = na
+var int lastLow = na
+var int lastUp = na
+var int lastDown = na
+fresh(int previous) =>
+    na(previous) or bar_index - previous > 5
 
-// A range shock needs no reversal. Compare the candle's gap-aware range as a
-// fraction of price with the previous 500 relative ATR readings. A new cross
-// is required, even after the 12-bar cooldown.
-float trueRange = ta.tr(true)
-float rangeMultiple = bar_index >= 513 and normal > 0 and close > 0 ? (trueRange / close) / normal : na
-bool outsized = rangeMultiple >= 3.0
-var int lastShock = na
-bool shock = barstate.isconfirmed and outsized and not outsized[1] and (na(lastShock) or bar_index - lastShock >= 12)
-if shock
-    lastShock := bar_index
+int event = switch
+    (oneHigh or twoHigh) and fresh(lastHigh) => -1
+    (oneLow or twoLow) and fresh(lastLow) => 1
+    brokeUp and fresh(lastUp) => 2
+    brokeDown and fresh(lastDown) => -2
+    => 0
+int confirmed = barstate.isconfirmed ? event : 0
+bool top = confirmed == -1
+bool bottom = confirmed == 1
+bool surge = confirmed == 2
+bool slide = confirmed == -2
+bool paired = (top and twoHigh) or (bottom and twoLow)
+float extreme = top ? (paired ? high[1] : high) : bottom ? (paired ? low[1] : low) : na
+float level = top or bottom ? extreme : surge ? ceiling : slide ? floorPrice : na
 
-// Track colored rejections separately on each side. A close through the opposite end of the probe confirms.
-// A close beyond the extreme cancels the watch. A two-bar failure is already confirmed.
-var float cap = na
-var float floorPrice = na
-var float below = na
-var float above = na
-bool pushDown = barstate.isconfirmed and not na(below) and close < below
-bool pushUp = barstate.isconfirmed and not na(above) and close > above
+// Optional follow-through alerts. A new closing extreme cancels the watch.
+// A two-bar turn already has follow-through on its own confirmation candle.
+var float topLevel = na
+var float bottomLevel = na
+var float triggerDown = na
+var float triggerUp = na
+bool downThrough = barstate.isconfirmed and ((top and paired) or (not na(triggerDown) and close < triggerDown))
+bool upThrough = barstate.isconfirmed and ((bottom and paired) or (not na(triggerUp) and close > triggerUp))
 if barstate.isconfirmed
-    if pushDown or close > cap or bar_index - lastRally >= 3
-        cap := na
-        below := na
-    if pushUp or close < floorPrice or bar_index - lastSelloff >= 3
-        floorPrice := na
-        above := na
-    if failedRally
-        lastRally := bar_index
-        if stressed and not paired
-            cap := rejected
-            below := trigger
-    if failedSelloff
-        lastSelloff := bar_index
-        if stressed and not paired
-            floorPrice := rejected
-            above := trigger
-bool downThrough = pushDown or (paired and stressed and failedRally)
-bool upThrough = pushUp or (paired and stressed and failedSelloff)
+    if downThrough or close > topLevel or bar_index - lastHigh >= 3
+        triggerDown := na
+        topLevel := na
+    if upThrough or close < bottomLevel or bar_index - lastLow >= 3
+        triggerUp := na
+        bottomLevel := na
+    if top
+        lastHigh := bar_index
+        if not paired
+            topLevel := high
+            triggerDown := low
+    if bottom
+        lastLow := bar_index
+        if not paired
+            bottomLevel := low
+            triggerUp := high
+    if surge
+        lastUp := bar_index
+    if slide
+        lastDown := bar_index
 
-// A nearby test is a minimum reach for a possible probe on the next bar.
-// Keep it in the Data Window. Neither a sweep nor a test colors a candle.
-float tick = syminfo.mintick
-float nextHigh = math.max(recentHigh + tick, math.ceil(rallyFloor / tick) * tick)
-float nextLow = math.min(recentLow - tick, math.floor(selloffCeiling / tick) * tick)
-bool available = barstate.isconfirmed and nextHeat >= 1.50 and not (watchHigh or watchLow) and na(below) and na(above)
-bool nearHigh = available and falling and close > close[1] and nextHigh - close <= atr14 and (na(lastRally) or bar_index - lastRally >= 5)
-bool nearLow = available and rising and close < close[1] and close - nextLow <= atr14 and (na(lastSelloff) or bar_index - lastSelloff >= 5)
-float testPrice = nearHigh ? nextHigh : nearLow ? nextLow : na
-float guidePrice = barstate.isconfirmed ? testPrice : testPrice[1]
-
-// Only the confirmation bar changes color. A rejection takes precedence on
-// overlap. The range condition is still available independently in alerts.
-color paint = stressed ? (failedRally ? highInk : lowInk) : shock ? goldInk : na
-// Keep the exact OHLC. Tint the wick and outline toward the chart foreground
-// so a thin body remains legible on both light and dark themes.
-bool marked = stressed or shock
-color outline = marked ? color.from_gradient(0.25, 0, 1, paint, chart.fg_color) : na
+// The native tint also works if the user has moved the study behind the symbol.
+// A pale, outlined preview can vanish. Only the current open bar can preview.
+bool forming = live and not barstate.isconfirmed and event != 0
+bool marked = confirmed != 0 or forming
+color ink = switch event
+    -1 => highInk
+    1 => lowInk
+    2 => upInk
+    -2 => downInk
+    => na
+color body = forming ? color.from_gradient(0.19, 0, 1, chart.bg_color, ink) : ink
+color rim = forming ? ink : color.from_gradient(0.16, 0, 1, ink, chart.fg_color)
+barcolor(marked ? body : na, title="Candle tint")
 plotcandle(marked ? open : na, marked ? high : na, marked ? low : na, marked ? close : na,
-     title="Crayon", color=paint, wickcolor=outline, bordercolor=outline, display=display.pane)
+     title="Crayon", color=body, wickcolor=rim, bordercolor=rim, display=display.pane)
 
-plot(guidePrice, "Next test price", display=display.data_window)
-plot(stressed ? rejected : na, "Failed extreme", display=display.data_window)
-plot(stressed ? trigger : not na(below) ? below : above, "Follow-through level", display=display.data_window)
+// The built-in Data Window is optional. No tags, floating shapes or price lines.
+plot(confirmed, "Closed event", display=display.data_window, precision=0)
+plot(forming ? event : na, "Developing event", display=display.data_window, precision=0)
+plot(level, "Event level", display=display.data_window)
+plot(extreme, "Failed extreme", display=display.data_window)
+plot(paired ? 1 : 0, "Two-bar turn", display=display.data_window, precision=0)
 plot(downThrough ? -1 : upThrough ? 1 : na, "Follow-through", display=display.data_window, precision=0)
-plot(barstate.isconfirmed ? rangeMultiple : rangeMultiple[1], "Range multiple", display=display.data_window, precision=2)
+plot(ready ? upper : na, "Prior swing high", display=display.data_window)
+plot(ready ? lower : na, "Prior swing low", display=display.data_window)
+plot(ready ? unit : na, "Typical range", display=display.data_window)
 
-alertcondition(shock, "Range shock", 'Crayon · {{ticker}} {{interval}} · Range {{plot("Range multiple")}}x typical ATR relative to price. Direction unknown.')
-alertcondition(stressed and failedRally, "Failed rally", 'Crayon · {{ticker}} {{interval}} · High rejected at {{plot("Failed extreme")}}, close {{close}}')
-alertcondition(stressed and failedSelloff, "Failed selloff", 'Crayon · {{ticker}} {{interval}} · Low rejected at {{plot("Failed extreme")}}, close {{close}}')
-alertcondition(downThrough, "Downside follow-through", "Crayon · {{ticker}} {{interval}} · Closed under the failed rally candle at {{close}}")
-alertcondition(upThrough, "Upside follow-through", "Crayon · {{ticker}} {{interval}} · Closed over the failed selloff candle at {{close}}")
+alertcondition(top, "Failed rally", 'Crayon · {{ticker}} {{interval}} · High rejected at {{plot("Event level")}}, close {{close}}')
+alertcondition(bottom, "Failed selloff", 'Crayon · {{ticker}} {{interval}} · Low reclaimed at {{plot("Event level")}}, close {{close}}')
+alertcondition(surge, "Break up", 'Crayon · {{ticker}} {{interval}} · Closed above {{plot("Event level")}} at {{close}}')
+alertcondition(slide, "Break down", 'Crayon · {{ticker}} {{interval}} · Closed below {{plot("Event level")}} at {{close}}')
+alertcondition(downThrough, "Downside follow-through", "Crayon · {{ticker}} {{interval}} · Closed under the rejection candle at {{close}}")
+alertcondition(upThrough, "Upside follow-through", "Crayon · {{ticker}} {{interval}} · Closed above the reclaim candle at {{close}}")
 
-// One optional notification per colored close, including both facts on overlap.
-if stressed or shock
-    string detail = stressed ? (failedRally ? "Failed rally at " : "Failed selloff at ") + str.tostring(rejected, format.mintick) : ""
-    if shock
-        detail += (stressed ? " · " : "") + "Range shock " + str.tostring(rangeMultiple, "0.00") + "x"
-    alert("Crayon · " + syminfo.ticker + " " + timeframe.period + " · " + detail + " · Close " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)
+if confirmed != 0
+    string description = top ? "High rejected" : bottom ? "Low reclaimed" : surge ? "Break up" : "Break down"
+    alert("Crayon · " + syminfo.ticker + " " + timeframe.period + " · " + description + " at " + str.tostring(level, format.mintick) + " · Close " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)
