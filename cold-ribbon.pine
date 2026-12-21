@@ -34,6 +34,8 @@ bool manualTrend = input.bool(false, "Override market thresholds", group=LOGIC, 
 float spreadInput = input.float(0.18, "Minimum EMA spread (ATR)", minval=0.01, step=0.01, group=LOGIC, active=manualTrend or not steady, display=display.none,
      tooltip="EMA separation divided by 14-bar ATR. Steady releases a trend below 60% of this threshold or when the EMAs meet or cross.")
 int closesInput = input.int(2, "Consecutive closes", minval=1, maxval=10, group=LOGIC, active=steady and manualTrend, display=display.none)
+string startFilter = input.string("Off", "Daily filter for starts", options=["Off", "Crypto through 1h", "All intraday"], group=LOGIC, display=display.none,
+     tooltip="Only the first local trend start matching the previous closed daily EMA order qualifies in each daily phase. This changes circles and the combined alert. Named local alerts and Trend state stay unfiltered. Daily EMAs always use the daily close.")
 string markers = input.string("Off", "Markers", options=["Off", "All", "Regimes", "Impulses", "Retests"], group=LOGIC, display=display.none,
      tooltip="Circle = regime start. Triangle = expanding breakout. Diamond = wick retest. Marker visibility never disables alerts.")
 bool showBadge = input.bool(false, "Show last close summary", group=LOGIC)
@@ -111,6 +113,28 @@ bool bearImpulse = bear and expanding and close < ribbonBottom and close[1] >= r
 bool bullRetest = bull and not bullFlip and low[1] > ribbonTop[1] and low <= ribbonTop and math.min(open, close) > ribbonTop
 bool bearRetest = bear and not bearFlip and high[1] < ribbonBottom[1] and high >= ribbonBottom and math.max(open, close) < ribbonBottom
 
+// An intraday signal can use the previous completed daily close, never the day in progress.
+// Hold the first match until the daily order changes. Local pauses cannot rearm it.
+bool useDaily = timeframe.isintraday and not timeframe.isticks and (startFilter == "All intraday" or (startFilter == "Crypto through 1h" and crypto and seconds <= 3600))
+float daySpread = na
+if startFilter != "Off" and not timeframe.isticks and seconds <= 86400
+    daySpread := request.security(syminfo.tickerid, "1D", ta.ema(close, fastLen)[1] - ta.ema(close, slowLen)[1], lookahead=barmerge.lookahead_on)
+int daySide = daySpread > 0 ? 1 : daySpread < 0 ? -1 : 0
+var int matchedSide = 0
+bool alignedBull = false
+bool alignedBear = false
+bool phaseEnd = false
+if barstate.isconfirmed and useDaily
+    if matchedSide != daySide
+        phaseEnd := matchedSide != 0
+        matchedSide := 0
+    alignedBull := matchedSide == 0 and daySide == 1 and bullFlip
+    alignedBear := matchedSide == 0 and daySide == -1 and bearFlip
+    if alignedBull or alignedBear
+        matchedSide := daySide
+bool startBull = useDaily ? alignedBull : bullFlip
+bool startBear = useDaily ? alignedBear : bearFlip
+
 [bullPreset, bearPreset] = switch palette
     "Classic Red / Green" => [#6C8F78, #F66F76]
     "Muted Teal / Terracotta" => [#5F827A, #C98074]
@@ -137,10 +161,10 @@ barcolor(colorBars ? color.new(tint, 100 - 100 * opacity) : na)
 bool showStarts = markers == "All" or markers == "Regimes"
 bool showImpulses = markers == "All" or markers == "Impulses"
 bool showRetests = markers == "All" or markers == "Retests"
-plotshape(showStarts and bullFlip, "Bull Regime", shape.circle, location.belowbar, bullColor, size=size.tiny, display=display.pane)
-plotshape(showStarts and bearFlip, "Bear Regime", shape.circle, location.abovebar, bearColor, size=size.tiny, display=display.pane)
-plotshape(showImpulses and bullImpulse and not (showStarts and bullFlip), "Bull Impulse", shape.triangleup, location.belowbar, bullColor, size=size.tiny, display=display.pane)
-plotshape(showImpulses and bearImpulse and not (showStarts and bearFlip), "Bear Impulse", shape.triangledown, location.abovebar, bearColor, size=size.tiny, display=display.pane)
+plotshape(showStarts and startBull, "Bull Regime", shape.circle, location.belowbar, bullColor, size=size.tiny, display=display.pane)
+plotshape(showStarts and startBear, "Bear Regime", shape.circle, location.abovebar, bearColor, size=size.tiny, display=display.pane)
+plotshape(showImpulses and bullImpulse and not (showStarts and startBull), "Bull Impulse", shape.triangleup, location.belowbar, bullColor, size=size.tiny, display=display.pane)
+plotshape(showImpulses and bearImpulse and not (showStarts and startBear), "Bear Impulse", shape.triangledown, location.abovebar, bearColor, size=size.tiny, display=display.pane)
 plotshape(showRetests and bullRetest, "Bull Retest", shape.diamond, location.belowbar, bullColor, size=size.tiny, display=display.pane)
 plotshape(showRetests and bearRetest, "Bear Retest", shape.diamond, location.abovebar, bearColor, size=size.tiny, display=display.pane)
 
@@ -151,9 +175,14 @@ plot(lastSpread, "EMA spread in ATR", display=display.data_window, precision=2)
 plot(minSpread, "Minimum spread in ATR", display=display.data_window, precision=2)
 plot(confirmBars, "Required closes", display=display.data_window, precision=0)
 
+plot(useDaily ? daySide : na, "Previous daily direction", display=display.data_window, precision=0)
+plot(useDaily ? matchedSide : na, "First match in daily phase", display=display.data_window, precision=0)
+
 if showBadge and barstate.islast
     var table badge = table.new(position.bottom_right, 3, 1)
     string profile = not steady ? "Classic" : manualTrend ? "Manual" : crypto ? "Crypto" : stock ? "Stock Swing" : "Balanced"
+    if useDaily
+        profile += daySide == 1 ? " · 1D up" : daySide == -1 ? " · 1D down" : " · 1D flat"
     string trend = regime == 0 ? "Quiet" : regime == 1 ? "Bull" : "Bear"
     string detail = regime == 0 ? "" : " · " + str.tostring(age) + (age == 1 ? " bar" : " bars")
     string phase = lastSpread < minSpread ? "Compressed" : lastCandidate == 0 ? "Pause" : regime == 0 ? "Building" : "Aligned"
@@ -168,7 +197,11 @@ alertcondition(bearImpulse, "Bear Impulse", "Cold Ribbon · {{ticker}} {{interva
 alertcondition(bullRetest, "Bull Retest", "Cold Ribbon · {{ticker}} {{interval}} · Lower wick retested the band, closed above at {{close}}")
 alertcondition(bearRetest, "Bear Retest", "Cold Ribbon · {{ticker}} {{interval}} · Upper wick retested the band, closed below at {{close}}")
 
-// One TradingView alert can monitor starts in both directions without also sending every retest.
-if bullFlip or bearFlip
-    string side = bullFlip ? "Bull" : "Bear"
+alertcondition(alignedBull, "First bull in daily uptrend", "Cold Ribbon · {{ticker}} {{interval}} · First bull start aligned with the previous daily close at {{close}}")
+alertcondition(alignedBear, "First bear in daily downtrend", "Cold Ribbon · {{ticker}} {{interval}} · First bear start aligned with the previous daily close at {{close}}")
+alertcondition(phaseEnd, "Matched daily phase ended", "Cold Ribbon · {{ticker}} {{interval}} · Previous daily EMA order changed at {{close}}")
+
+// The two named local start conditions remain available with the daily filter on.
+if startBull or startBear
+    string side = (useDaily ? "First daily-aligned " : "") + (startBull ? "Bull" : "Bear")
     alert("Cold Ribbon · " + syminfo.ticker + " " + timeframe.period + " · " + side + " regime started at " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)

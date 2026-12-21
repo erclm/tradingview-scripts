@@ -1,0 +1,12 @@
+{
+  "name": "tradingview-overlay-tests",
+  "private": true,
+  "scripts": {
+    "test": "node --test replay.test.mjs",
+    "test:btc": "python3 btc.py && node --test replay.test.mjs",
+    "audit:btc": "python3 btc.py --audit && node audit.mjs"
+  },
+  "devDependencies": {
+    "pinets": "0.13.1"
+  }
+}
