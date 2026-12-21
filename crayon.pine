@@ -7,13 +7,15 @@ indicator("Crayon", shorttitle="Crayon", overlay=true, behind_chart=false)
 string market = input.string("Auto", "Market", options=["Auto", "Stock Swing", "Crypto"], display=display.none,
      tooltip="Auto recognizes stocks, funds, indices and depositary receipts. Equity charts use five bars for turns and the mean of ten true ranges. Crypto and other feeds use ten bars and the median. Use Stock Swing to override a proxy feed.")
 bool live = input.bool(true, "Preview the open candle", display=display.none,
-     tooltip="A pale body and colored outline show what would qualify at the current price. The color can change or vanish until the close. Alerts always wait for the close.")
+     tooltip="An outlined candle is still forming. Its color may change or disappear. A filled candle and the alert both require a close.")
 bool breaks = input.bool(true, "Include strong range breaks", display=display.none,
-     tooltip="Off leaves just rejected highs and reclaimed lows. The setting also controls break alerts.")
-color highInk = input.color(#F33D79, "High rejected", inline="turn")
-color lowInk = input.color(#00C5A0, "Low reclaimed", inline="turn")
-color upInk = input.color(#3787FF, "Break up", inline="break")
-color downInk = input.color(#F46B35, "Break down", inline="break")
+     tooltip="Light shades show turns back inside a level. Deep shades show strong closes beyond it. Turn this off to keep only turns and silence break alerts.")
+// Teal means price recovered or broke upward. Rose means the reverse.
+// The shade identifies the event. Neither shade measures confidence.
+color highInk = input.color(#FF81A0, "High rejected", inline="turn")
+color lowInk = input.color(#50E0B6, "Low reclaimed", inline="turn")
+color upInk = input.color(#007961, "Break up", inline="break")
+color downInk = input.color(#B91D49, "Break down", inline="break")
 
 // Prior bars only. A gap counts as movement. No volume or higher-timeframe data required.
 bool equityFeed = syminfo.type == "stock" or syminfo.type == "fund" or syminfo.type == "index" or syminfo.type == "dr"
@@ -106,7 +108,7 @@ if barstate.isconfirmed
         lastDown := bar_index
 
 // The native tint also works if the user has moved the study behind the symbol.
-// A pale, outlined preview can vanish. Only the current open bar can preview.
+// Cover the native body with the chart background while a preview is open.
 bool forming = live and not barstate.isconfirmed and event != 0
 bool marked = confirmed != 0 or forming
 color ink = switch event
@@ -115,8 +117,8 @@ color ink = switch event
     2 => upInk
     -2 => downInk
     => na
-color body = forming ? color.from_gradient(0.19, 0, 1, chart.bg_color, ink) : ink
-color rim = forming ? ink : color.from_gradient(0.16, 0, 1, ink, chart.fg_color)
+color body = forming ? chart.bg_color : ink
+color rim = color.from_gradient(forming ? 0.20 : 0.26, 0, 1, ink, chart.fg_color)
 barcolor(marked ? body : na, title="Candle tint")
 plotcandle(marked ? open : na, marked ? high : na, marked ? low : na, marked ? close : na,
      title="Crayon", color=body, wickcolor=rim, bordercolor=rim, display=display.pane)

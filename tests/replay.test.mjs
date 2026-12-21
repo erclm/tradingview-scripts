@@ -16,7 +16,7 @@ function barsFrom(points, tf = '1D') {
   return points.map((p, i) => candle(p, Date.UTC(2020, 0, 6) + i * step, step));
 }
 
-const colors = { bull: '#6F8F82', bear: '#D18A8A', range: '#8A78C5', chop: '#8995A5' };
+const colors = { bull: '#3D9985', bear: '#D16580', range: '#748392', chop: '#929FAA' };
 const shade = (result, i) => result.colors('Ribbon Top').at(i).slice(0, 7);
 const quote = x => [x, x + 1, x - 1, x];
 const barsOf = (closes, tf) => barsFrom(closes.map(quote), tf);
@@ -32,6 +32,21 @@ test('Cold Ribbon draws only its two edges and one fill', () => {
     && !line.includes('display=display.data_window') && !line.includes('alertcondition'));
   assert.equal(visible.length, 2);
   assert.ok(visible.every(line => line.includes('display.pane')));
+});
+
+test('The earlier directional palette still works without changing the band or its alerts', async () => {
+  const bars = barsOf([...climb, ...climb.toReversed()]);
+  const current = await replay(ribbon, bars);
+  const earlier = await replay(ribbon, bars, { palette: 'Soft Sage / Dusty Rose' });
+  for (const [i, key, old] of [[59, 'bull', '#6F8F82'], [-1, 'bear', '#D18A8A']]) {
+    assert.equal(shade(current, i), colors[key]);
+    assert.equal(shade(earlier, i), old);
+  }
+  for (const key of ['Ribbon Top', 'Ribbon Bottom', 'Trend state', 'In range']) {
+    assert.deepEqual(current.series(key), earlier.series(key));
+  }
+  assert.deepEqual(current.events, earlier.events);
+  assert.deepEqual(current.calls, earlier.calls);
 });
 
 test('A direct move speeds up both stock edges. Crypto and Classic retain fixed speeds', async () => {
@@ -109,7 +124,7 @@ test('A wick or an exact trail touch cannot reverse the stock direction', async 
   }
 });
 
-test('Gray chop and a violet rotation have different requirements, even with no volume', async () => {
+test('Faint gray chop and a denser gray rotation have different requirements, even with no volume', async () => {
   const narrow = barsOf(Array.from({ length: 80 }, (_, i) => 100 + i % 2));
   const chop = await replay(ribbon, narrow);
   assert.ok(chop.series('In range').every(v => v === 0));

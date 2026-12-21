@@ -1,14 +1,16 @@
-# Four colors and a faster stock ribbon
+# Crayon timing and the adaptive stock ribbon
 
 **The clearest use is to mark a level and identify the current market conditions.** On SPX and QQQ, most marked highs and lows held for five more daily candles. Much of that came from waiting for price to move away. Entering every turn at the next open lost money after modeled costs. The ribbon distinguished periods of greater downside risk on those two charts, but that result did not hold consistently across individual stocks.
 
-[How to read the colors](README.md#read-the-colors) · [Previous release and results](https://github.com/erclm/tradingview-scripts/blob/19f1f1e11076efd0896c6be972c6a6e6bf9a8fe5/EVIDENCE.md) · [Reproduce the checks](#reproduce-the-checks)
+[How to read the colors](README.md#read-the-colors) · [Inverse trades after costs](INVERSE.md) · [Earlier rules and results](https://github.com/erclm/tradingview-scripts/blob/19f1f1e11076efd0896c6be972c6a6e6bf9a8fe5/EVIDENCE.md) · [Reproduce the checks](#reproduce-the-checks)
+
+The tables use the current palette. The switch to two hues and a hollow preview preserved the underlying events, levels and alerts. The [inverse study](INVERSE.md) covers a larger sample and separately checks the value of the colors on additional symbols.
 
 ## What changed on the charts
 
-The previous version waited for a long volatility history and an unusually volatile trend. SPX and QQQ each had just one yellow weekly candle in the most recent 52 weeks. The current version needs ten prior candles and has separate colors for strong breaks up and down.
+The older yellow version waited for a long volatility history and an unusually volatile trend. SPX and QQQ each had just one yellow weekly candle in the most recent 52 weeks. The current version needs ten prior candles and uses deep shades for strong breaks up and down.
 
-| Through Dec 18, 2026 | Earlier | Current | Pink | Mint | Blue | Orange |
+| Through Dec 18, 2026 | Earlier | Current | Light rose | Light teal | Deep teal | Deep rose |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | SPX · 250 sessions | 2 | 27 | 6 | 11 | 4 | 6 |
 | QQQ · 250 sessions | 5 | 24 | 4 | 10 | 3 | 7 |
@@ -21,7 +23,7 @@ NVDA here is the listed share. Counts use historical data from Yahoo Finance. Tr
 
 ## How late is it?
 
-A pale candle shows what would qualify at the current price. A solid mark requires a close. A two-bar failure marks the second candle only. The study never moves the color back to the day of the extreme.
+A hollow candle shows what would qualify at the current price. A solid mark requires a close. A two-bar failure marks the second candle only. The study never moves the color back to the day of the extreme.
 
 We measured two different questions on SPX and QQQ from 2015 through Dec 18, 2026.
 
@@ -41,9 +43,9 @@ For the last three rows, start the clock at the **extreme**. Require a strict ne
 ### Examples worth checking
 
 - **Weekly high** · On Oct 16, 2026, SPX, QQQ and NVDA confirmed rejections of the previous week’s 7,844.52, 762.86 and 243.37. Each held for at least five more weekly bars.
-- **Failed reclaim** · The Oct 15 daily mint candles on SPX and QQQ preceded lower lows. A candle can close strongly and still fail.
+- **Failed reclaim** · The Oct 15 light teal daily candles on SPX and QQQ preceded lower lows. A candle can close strongly and still fail.
 - **A miss** · SPX and NVDA confirmed the Dec 16 lows of 6,885.91 and 118.25 on Dec 17. QQQ missed its Dec 15 low of 626.34. On Dec 16 it closed at 638.94, below the prior 639.23 high and only 0.86 typical ranges off the low. On SPX weekly, 6,885.91 also stayed above the earlier 6,882.66 low. No exception was added.
-- **BTCUSDT perpetual** · The [Dec 4, 2026 Binance archive](https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-04.zip) shows 52,775. At 14:00 UTC the 15m and 1h candles confirmed pink at 51,863, already 1.73% below the high. The 15m case needed two bars. The 4h candle stayed inside the prior ten-bar high and gave no mark. The example influenced development and was excluded from crypto scoring.
+- **BTCUSDT perpetual** · The [Dec 4, 2026 Binance archive](https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-04.zip) shows 52,775. At 14:00 UTC the 15m and 1h candles confirmed a light rose rejection at 51,863, already 1.73% below the high. The 15m case needed two bars. The 4h candle stayed inside the prior ten-bar high and gave no mark. The example influenced development and was excluded from crypto scoring.
 
 ## What survives to the close?
 
@@ -60,7 +62,7 @@ A color can disappear between snapshots. This reconstruction misses intrabar cha
 
 ### Does an earlier entry help?
 
-We kept the first colored snapshot of each candle even if its color later disappeared or changed. If no preview appeared, the early rule could still use the final color. The close rule used only final colors. Both rules took all four colors and skipped overlapping positions independently. The table shows trade counts and mean signed log changes after costs. One basis point (bp) is 0.01%.
+We kept the first colored snapshot of each candle even if its color later disappeared or changed. If no preview appeared, the early rule could still use the final color. The close rule used only final colors. Both rules took all four events and skipped overlapping positions independently. The table shows trade counts and mean signed log changes after costs. One basis point (bp) is 0.01%.
 
 | Chart | Wait for close | First color | First color minus close, 95% interval |
 | --- | ---: | ---: | ---: |
@@ -71,13 +73,13 @@ We kept the first colored snapshot of each candle even if its color later disapp
 | ETH 1h | 1,932 at −21.8 bp | 2,182 at −20.9 bp | −5.4 to +6.8 bp |
 | ETH 4h | 528 at +3.4 bp | 600 at −11.4 bp | −42.7 to +13.3 bp |
 
-Entry was at the next session or 15-minute open after an observation. Exit was at the sixth subsequent weekly, hourly or four-hour open after the signal period, giving early entries extra exposure. Taking only previews and skipping close-only events averaged −58.9 bp over 91 weekly SPX and QQQ trades and −19.8 bp across 1,848 BTC hourly trades. The tests support using pale colors as a heads-up. Acting early had no consistent advantage.
+Entry was at the next session or 15-minute open after an observation. Exit was at the sixth subsequent weekly, hourly or four-hour open after the signal period, giving early entries extra exposure. Taking only previews and skipping close-only events averaged −58.9 bp over 91 weekly SPX and QQQ trades and −19.8 bp across 1,848 BTC hourly trades. The tests support treating the outline as provisional. Acting early had no consistent advantage.
 
 ## Breaks and volatility
 
 A move means **any** of the next five closes was at least two prior typical ranges above or below the next open. Measure from the open after confirmation so the initial break itself earns no credit. The all-bars and wide-bar comparisons use the same symbol mix as the marked breaks. A wide control has at least 1.5 times the typical true range and closes in an outer third while staying inside the ten-bar channel.
 
-| Sample | After blue or orange | All bars | Wide controls |
+| Sample | After a deep candle | All bars | Wide controls |
 | --- | ---: | ---: | ---: |
 | SPX + QQQ daily | 85 / 218 (39.0%) | 28.7% | 43.6% |
 | Initial 81 daily | 3,100 / 8,427 (36.8%) | 26.3% | 34.3% |
@@ -85,7 +87,7 @@ A move means **any** of the next five closes was at least two prior typical rang
 | BTC 1h | 538 / 1,197 (44.9%) | 27.9% | 40.9% |
 | 37 perpetuals 1h | 15,864 / 40,795 (38.9%) | 26.0% | 36.2% |
 
-For hourly perpetuals the increment over other wide bars was +2.7 points with an approximate 95% calendar-block interval of +1.4 to +3.9. The result has no sign. On SPX and QQQ the comparable daily difference was negative. Combining a rose ribbon and orange candle did not resolve direction. Of 75 daily instances on SPX and QQQ, 21 subsequently reached a 3% loss and 21 a 3% gain within five closes. The sets can overlap.
+For hourly perpetuals the increment over other wide bars was +2.7 points with an approximate 95% calendar-block interval of +1.4 to +3.9. The result has no sign. On SPX and QQQ the comparable daily difference was negative. Combining a rose ribbon and a deep rose candle did not resolve direction. Of 75 daily instances on SPX and QQQ, 21 subsequently reached a 3% loss and 21 a 3% gain within five closes. The sets can overlap.
 
 ### BTC on the same clock
 
@@ -96,13 +98,13 @@ For hourly perpetuals the increment over other wide bars was +2.7 points with an
 | 4h | 741 / 6,390 | 57.8% | 43.3% | −22.9 / −5.7 |
 | 1D | 122 / 1,065 | 60.9% | 43.1% | −33.2 / −28.7 |
 
-The table uses five bars of each interval. A separate elapsed-time check found an hourly orange close 1–12 hours before **47 of 58** fresh 5% drops, with a median four-hour lead among those 47. Orange also appeared in 25.9% of eligible prior windows. In just 31 of those 58 episodes, at least 2.5% remained from a qualifying next open to the crossing close.
+The table uses five bars of each interval. A separate elapsed-time check found an hourly downside break 1–12 hours before **47 of 58** fresh 5% drops, with a median four-hour lead among those 47. Downside breaks also appeared in 25.9% of eligible prior windows. In just 31 of those 58 episodes, at least 2.5% remained from a qualifying next open to the crossing close.
 
-Turning the question around, only **24 of 609** hourly orange events (3.9%) were followed by a further 5% drop from the next open at a 15-minute close within 12 hours. The baseline was 488 of 25,549 (1.9%). For blue and a further 5% rise, the counts were 18 of 588 (3.1%) versus 405 of 25,549 (1.6%). A fresh episode requires an hourly close at least 5% from the opposite extreme of the trailing 12 hourly opens after 12 hours without a same-direction crossing. The crossing bar cannot warn about itself.
+Turning the question around, only **24 of 609** hourly downside breaks (3.9%) were followed by a further 5% drop from the next open at a 15-minute close within 12 hours. The baseline was 488 of 25,549 (1.9%). For upside breaks and a further 5% rise, the counts were 18 of 588 (3.1%) versus 405 of 25,549 (1.6%). A fresh episode requires an hourly close at least 5% from the opposite extreme of the trailing 12 hourly opens after 12 hours without a same-direction crossing. The crossing bar cannot warn about itself.
 
 ## Stock ribbon
 
-The price comparison uses each chart’s median absolute distance between close and ribbon midpoint in ATR units, averaged across 81 names. For reversals, skip gray and violet until a directional color appears. The old version is the actual plotted band at the linked prior commit.
+The price comparison uses each chart’s median absolute distance between close and ribbon midpoint in ATR units, averaged across 81 names. For reversals, skip both grays until a directional color appears. The old version is the actual plotted band at the linked prior commit.
 
 | Daily test | Earlier | Current |
 | --- | ---: | ---: |
@@ -112,27 +114,27 @@ The price comparison uses each chart’s median absolute distance between close 
 | Rose one session before a fresh 5% decline | 673 / 2,410 | 532 / 2,410 |
 | Rose on the session crossing that threshold | 975 / 2,410 | 1,441 / 2,410 |
 
-A fresh daily decline reaches 5% below the highest prior 20 closes after 20 clear sessions. The new display recognized more declines on the crossing day and fewer in advance. Weekly reversals undone within five bars went from 337 / 1,667 to 82 / 1,486. Gray and violet add transitions, so fewer quick directional reversals can coexist with more visible color changes.
+A fresh daily decline reaches 5% below the highest prior 20 closes after 20 clear sessions. The new display recognized more declines on the crossing day and fewer in advance. Weekly reversals undone within five bars went from 337 / 1,667 to 82 / 1,486. The two neutral states add transitions, so fewer quick directional reversals can coexist with more visible color changes.
 
 ### Subsequent downside
 
-From the next adjusted open, did any of the next five daily closes reach a loss of at least 3%? Each matched rose day uses the closest earlier sage day on that symbol in the previous 5–252 sessions, within 5% relative distance on ATR14 divided by close.
+From the next adjusted open, did any of the next five daily closes reach a loss of at least 3%? Each matched rose day uses the closest earlier teal day on that symbol in the previous 5–252 sessions, within 5% relative distance on ATR14 divided by close.
 
-| Chart | Sage | Rose | Matched sage | Matched rose |
+| Chart | Teal | Rose | Matched teal | Matched rose |
 | --- | ---: | ---: | ---: | ---: |
 | SPX | 75 / 1,519 (4.9%) | 103 / 523 (19.7%) | 5.1% | 16.8% |
 | QQQ | 152 / 1,535 (9.9%) | 177 / 594 (29.8%) | 9.3% | 28.4% |
 | NVDA | 475 / 1,452 (32.7%) | 231 / 583 (39.6%) | 38.5% | 34.2% |
 
-Across 42,742 matched daily pairs in the initial 81 names the rates were 21.0% sage and 21.3% rose. Across another 22,021 pairs on 39 additional names they were 21.5% and 20.6%. The QQQ pattern did **not** generalize. The matches can reuse earlier observations. Forward windows overlap.
+Across 42,742 matched daily pairs in the initial 81 names the rates were 21.0% teal and 21.3% rose. Across another 22,021 pairs on 39 additional names they were 21.5% and 20.6%. The QQQ pattern did **not** generalize. The matches can reuse earlier observations. Forward windows overlap.
 
-Violet also needs caution. In an exploratory range check, a close that moved inward from an outer quarter reached the midpoint before a half-ATR violation in 60.2% of 2,937 daily cases over ten bars. The corresponding result was 64.1% in gray, using the prior 25 closing extremes. Fading the edge of a violet range averaged −14.2 bp after costs.
+A defined range also needs caution. In an exploratory range check, a close that moved inward from an outer quarter reached the midpoint before a half-ATR violation in 60.2% of 2,937 daily cases over ten bars. The corresponding result was 64.1% in faint gray, using the prior 25 closing extremes. Fading the edge of a defined range averaged −14.2 bp after costs.
 
 ## Directional test
 
 Each rule enters at the next open, holds five bars and exits at the sixth open. Positive events are long and negative events short. Each rule skips overlapping trades on the same symbol independently. Values are mean signed log changes in basis points after costs. A basis point is 0.01%. They describe individual observations. They do not represent a portfolio.
 
-| Sample | Pink / mint turns | Follow-through | Blue / orange breaks |
+| Sample | Light turns | Follow-through | Deep breaks |
 | --- | ---: | ---: | ---: |
 | SPX + QQQ daily | −59.6 | −55.0 | −24.1 |
 | SPX + QQQ weekly | +40.4 | +41.5 | −73.5 |
@@ -140,11 +142,11 @@ Each rule enters at the next open, holds five bars and exits at the sixth open. 
 | Additional 39 daily | −29.9 | −31.1 | −20.2 |
 | Additional 39 weekly | +9.1 | +0.2 | −16.6 |
 
-On SPX and QQQ the 367 daily turn trades averaged −59.6 bp against −5.7 bp for the same mix of long and short directions applied to unconditional returns. The 95% calendar-block interval for the turn average was −102.8 to −20.6 bp. The 90 weekly observations had a wide interval of −131.1 to +231.5 bp. Across 81 names a separate next-open simulation holding only sage and staying in cash otherwise averaged 3.67% annualized versus 5.94% for the previous display and 12.56% for holding throughout. Exposure was substantially lower for the new ribbon.
+On SPX and QQQ the 367 daily turn trades averaged −59.6 bp against −5.7 bp for the same mix of long and short directions applied to unconditional returns. The 95% calendar-block interval for the turn average was −102.8 to −20.6 bp. The 90 weekly observations had a wide interval of −131.1 to +231.5 bp. Across 81 names a separate next-open simulation holding only teal and staying in cash otherwise averaged 3.67% annualized versus 5.94% for the previous display and 12.56% for holding throughout. Exposure was substantially lower for the new ribbon.
 
 ### Does the higher timeframe help?
 
-We grouped the first non-overlapping trade across all four colors by the **previous completed** weekly ribbon for daily equities and daily ribbon for intraday crypto. A positive event agreed with sage and a negative event agreed with rose. Requiring agreement left 170 of 465 daily SPX and QQQ trades. Those averaged −39.6 bp versus −42.8 bp overall. Across the 39 additional equity names, the aligned subset averaged −17.8 bp.
+We grouped the first non-overlapping trade across all four events by the **previous completed** weekly ribbon for daily equities and daily ribbon for intraday crypto. A positive event agreed with teal and a negative event agreed with rose. Requiring agreement left 170 of 465 daily SPX and QQQ trades. Those averaged −39.6 bp versus −42.8 bp overall. Across the 39 additional equity names, the aligned subset averaged −17.8 bp.
 
 Four-hour crypto looked more promising than the 15-minute and hourly results. The aligned subset averaged +9.9 bp over 1,581 observations on nine perpetuals. We repeated the comparison on the other 28 perpetuals using four-hour bars for the first time in this analysis. These contracts share the same market periods and had been examined on other intervals.
 
@@ -185,4 +187,4 @@ node tests/timing.mjs --from-2024 --eth
 node tests/previews.mjs
 ```
 
-The included checks reproduce the named SPX, QQQ and NVDA cases, the BTC example and the BTC/ETH timing and return comparisons. Use `--json` with `equities.mjs` or `audit.mjs` for the underlying counts. The preview check independently reconstructs open candles and asserts agreement with the Pine script on every evaluated close. Use `node tests/previews.mjs equities`, `btc` or `eth` to run individual fixtures. The separate `audit:earlier` command covers 2020–21. The multi-asset cross-checks above used a larger local archive. This repository does not include vendor price data.
+The included checks reproduce the named SPX, QQQ and NVDA cases, the BTC example and the BTC/ETH timing and return comparisons. Use `--json` with `equities.mjs` or `audit.mjs` for the counts and both trade directions. The preview check independently reconstructs open candles and asserts agreement with the Pine script on every evaluated close. Use `node tests/previews.mjs equities`, `btc` or `eth` to run individual fixtures. The separate `audit:earlier` command covers 2020–21. The multi-asset cross-checks above used a larger local archive. This repository does not include vendor price data.

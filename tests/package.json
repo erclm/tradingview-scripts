@@ -2,8 +2,8 @@
   "name": "tradingview-overlay-tests",
   "private": true,
   "scripts": {
-    "test": "node --test replay.test.mjs crayon.test.mjs",
-    "test:btc": "python3 btc.py && node --test replay.test.mjs crayon.test.mjs",
+    "test": "node --test replay.test.mjs crayon.test.mjs paired.test.mjs",
+    "test:btc": "python3 btc.py && node --test replay.test.mjs crayon.test.mjs paired.test.mjs",
     "audit:btc": "python3 btc.py --audit && node audit.mjs",
     "audit:earlier": "python3 btc.py --earlier btc && node audit.mjs btc-earlier && python3 btc.py --earlier eth && node audit.mjs eth-earlier",
     "audit:eth": "python3 btc.py --audit eth && node audit.mjs eth-audit",

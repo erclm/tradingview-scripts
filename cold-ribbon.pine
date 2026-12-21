@@ -27,7 +27,7 @@ int manualLen = input.int(8, "Manual", minval=1, maxval=500, group=PROFILE, inli
 float manualBlend = input.float(0.70, "", minval=0, maxval=1, step=0.05, group=PROFILE, inline="m", active=not autoProfile, display=display.none)
 
 string mode = input.string("Steady", "Regime mode", options=["Steady", "Classic"], group=LOGIC, display=display.none,
-     tooltip="Steady highlights direction, fades during chop and turns violet inside a tested range. On stocks the edges speed up on a direct move and a three-ATR trailing threshold controls direction. Classic restores the original fixed-speed band and its one-close test.")
+     tooltip="Steady highlights direction, fades during chop and uses a denser gray inside a tested range. On stocks the edges speed up on a direct move and a three-ATR trailing threshold controls direction. Classic restores the original fixed-speed band and its one-close test.")
 bool steady = mode == "Steady"
 bool manualTrend = input.bool(false, "Override market thresholds", group=LOGIC, active=steady, display=display.none,
      tooltip="These settings control trend confirmation and the strength of the tint. Stock direction uses the trailing threshold. Classic always uses the manual spread with one qualifying close.")
@@ -37,14 +37,15 @@ int closesInput = input.int(2, "Consecutive closes", minval=1, maxval=10, group=
 string startFilter = input.string("Off", "Daily filter for starts", options=["Off", "Crypto through 1h", "All intraday"], group=LOGIC, display=display.none,
      tooltip="Only the first entry into the direction of the previous completed daily EMAs qualifies in each daily phase. This only changes the combined alert. Named local alerts and Trend state stay unfiltered. Daily EMAs always use the daily close.")
 
-string palette = input.string("Soft Sage / Dusty Rose", "Palette", options=[
-     "Soft Sage / Dusty Rose", "Classic Red / Green", "Muted Teal / Terracotta",
+string palette = input.string("Teal / Rose", "Palette", options=[
+     "Teal / Rose", "Soft Sage / Dusty Rose", "Classic Red / Green", "Muted Teal / Terracotta",
      "Olive Mist / Clay", "Slate Blue / Warm Sand", "Low-Contrast Mono"], group=STYLE, display=display.none)
 bool custom = input.bool(false, "Use custom colors", group=STYLE, display=display.none)
 color customBull = input.color(#6F8F82, "Bull / bear", group=STYLE, inline="c", active=custom)
 color customBear = input.color(#D18A8A, "", group=STYLE, inline="c", active=custom)
-color rangeInk = input.color(#8A78C5, "Range / chop", group=STYLE, inline="n", display=display.none)
-color chopInk = input.color(#8995A5, "", group=STYLE, inline="n", display=display.none)
+color rangeInk = input.color(#748392, "Range / chop", group=STYLE, inline="n", display=display.none,
+     tooltip="Dense gray means price has crossed a defined range and returned. Faint gray means direction is unclear.")
+color chopInk = input.color(#929FAA, "", group=STYLE, inline="n", display=display.none)
 int fillTransp = input.int(42, "Fill transparency", minval=0, maxval=100, group=STYLE, display=display.none)
 int edgeTransp = input.int(20, "Edge transparency", minval=0, maxval=100, group=STYLE, display=display.none)
 int edgeWidth = input.int(1, "Edge width", minval=1, maxval=4, group=STYLE, display=display.none)
@@ -225,6 +226,7 @@ bool startBull = useDaily ? alignedBull : bullFlip
 bool startBear = useDaily ? alignedBear : bearFlip
 
 [bullPreset, bearPreset] = switch palette
+    "Teal / Rose" => [#3D9985, #D16580]
     "Classic Red / Green" => [#6C8F78, #F66F76]
     "Muted Teal / Terracotta" => [#5F827A, #C98074]
     "Olive Mist / Clay" => [#7A9378, #C78D7C]
@@ -239,7 +241,7 @@ int lastCandidate = barstate.isconfirmed ? candidate : nz(candidate[1])
 float lastSpread = barstate.isconfirmed ? spreadAtr : spreadAtr[1]
 color classicInk = fastEma >= slowEma ? bullColor : bearColor
 color tint = not steady ? classicInk : inRange ? rangeInk : trend == 0 ? chopInk : trend > 0 ? bullColor : bearColor
-float opacity = not steady ? 1.0 : inRange ? 0.72 : trend == 0 ? 0.35 : regime != trend ? 0.58 : lastCandidate != trend ? 0.76 : 1.0
+float opacity = not steady ? 1.0 : inRange ? 0.86 : trend == 0 ? 0.28 : regime != trend ? 0.58 : lastCandidate != trend ? 0.76 : 1.0
 color edge = color.new(tint, 100 - (100 - edgeTransp) * opacity)
 color inside = color.new(tint, 100 - (100 - fillTransp) * opacity)
 topPlot = plot(ribbonTop, "Ribbon Top", edge, edgeWidth, display=display.pane + display.data_window)

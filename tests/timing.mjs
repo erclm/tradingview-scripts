@@ -37,7 +37,7 @@ const moves = i => {
 
 // Classify by confirmed event codes, independent of the chart palette.
 const eventNames = new Map([[-1, 'HighRejected'], [1, 'LowReclaimed'], [2, 'BreakUp'], [-2, 'BreakDown']]);
-const colorNames = new Map([[-1, 'Pink'], [1, 'Mint'], [2, 'Blue'], [-2, 'Orange']]);
+const colorNames = new Map([[-1, 'Light rose'], [1, 'Light teal'], [2, 'Deep teal'], [-2, 'Deep rose']]);
 
 async function signals(minutes) {
   const series = aggregate(candles, minutes);

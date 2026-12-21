@@ -8,29 +8,24 @@ Add both open-source studies to Favorites on TradingView, then choose them under
 
 - **Stocks** · Try the weekly band for context and daily candles for individual events. Use the actual equity or fund listing.
 - **Crypto** · Start on 1h or 4h. Daily gives a wider view. The same percentage of colored candles on 15m produces roughly four times as many interruptions as 1h.
-- **Older layouts** · Yellow belongs to a previous release. Check for [Update available](https://www.tradingview.com/support/solutions/43000746752-how-to-apply-an-older-version-of-an-indicator-to-the-chart/) or add the current version. The latest release notes supersede older descriptions.
+- **Older layouts** · Yellow, blue, orange and violet were used in earlier releases. The current default palette is **Teal / Rose**. Check for [Update available](https://www.tradingview.com/support/solutions/43000746752-how-to-apply-an-older-version-of-an-indicator-to-the-chart/) or add the current version. The latest release notes supersede older descriptions.
 
 ## Read the colors
 
-| Crayon candle | What happened | What to check next |
+**Teal marks upward price action. Rose marks downward price action.** The shade tells you what happened at a level.
+
+| Candle | Teal | Rose |
 | --- | --- | --- |
-| **Pink** | Price took a recent high and failed to hold above it. | Does price stay below the rejected high? |
-| **Mint** | Price undercut a recent low and recovered it. | Does price stay above the reclaimed low? |
-| **Blue** | A wide candle closed strongly above the previous ten highs. | Does the old ceiling hold on a pullback? |
-| **Orange** | A wide candle closed strongly below the previous ten lows. | Does the old floor hold as resistance on a bounce? |
+| **Light** · turn | Broke below a recent low and came back above it | Broke above a recent high and fell back below it |
+| **Deep** · break | Closed strongly above the previous ten highs | Closed strongly below the previous ten lows |
 
-**Pale body and colored outline** means the open candle qualifies right now. Its color can change or disappear. **Solid color** means the condition held at the close. Other bars keep their native appearance. Switch off **Preview the open candle** for closed events only, or **Include strong range breaks** for pink and mint alone.
+**Hollow** means the candle is still forming. Its outline can change or disappear. **Filled** means it closed with the event intact. Ordinary candles keep their chart colors. Turn off **Preview the open candle** for closed events only, or **Include strong range breaks** for turns only.
 
-| Cold Ribbon | How to read it |
-| --- | --- |
-| **Sage** | Upward bias. |
-| **Rose** | Downward bias. |
-| **Gray** | No clear direction. |
-| **Violet** | Price crossed a defined range and returned. |
+**Cold Ribbon** gives the wider direction. A stronger tint means the trend measures agree. Faint gray means chop. Denser gray means price crossed a defined range and returned. The moving edges track price. The range boundaries stay fixed and appear in the Data Window. In **Steady** mode the tint waits for a close.
 
-A faint directional band means weaker agreement. Edges follow the live price. In the default **Steady** mode, the color changes on a closed bar. The band edges are moving averages. The actual range boundaries stay fixed and are available in TradingView’s built-in Data Window.
+**Example** · A light rose candle over a teal ribbon means a rally failed at a high while the wider trend was still up. Watch that high. If price takes it out, the rejection failed. A deep rose candle means price has already broken down through the recent floor.
 
-A **mint candle in a rose band** means a local low was reclaimed while the wider direction was still down. Both can be true. A later break of that low invalidates the level. [Historical checks](EVIDENCE.md) found no reliable profit from automatically buying mint or selling pink.
+The shades describe the last move. They do not rank confidence. [Testing both trade directions](INVERSE.md) found no reliable profit from trading every turn or flipping every turn. [Timing and level checks](EVIDENCE.md) show how much of the move had often passed by confirmation.
 
 ## Crayon
 
@@ -48,7 +43,7 @@ A high rejection trades above the recent high, closes back below that level, fin
 
 If the first candle failed to qualify, the next candle has one chance. It must leave the extreme intact, close through the other end of the first candle and back through the original level, finish in the opposite third and be at least one typical range from the extreme. Only this second candle gets color. **Two-bar turn** in the Data Window identifies these cases.
 
-A break requires a true range including gaps of at least 1.5 times typical, a close outside the previous ten bars and a finish in the outer third in that direction. A turn takes priority. Each displayed color then sits out five bars independently.
+A break requires a true range including gaps of at least 1.5 times typical, a close outside the previous ten bars and a finish in the outer third in that direction. A turn takes priority. Each event type then sits out five bars independently.
 
 Set **Market** manually if the feed is classified differently from what you intend. Auto reads the feed type. A crypto perpetual named after a stock can therefore behave differently from the share listing.
 
@@ -73,13 +68,13 @@ Crypto keeps fixed EMA lengths. Direction requires EMA order, slope and separati
 | Stock Swing below weekly | 0.20 | 2 |
 | Stock Swing weekly and above | 0.18 | 1 |
 
-In Steady mode a violet range takes precedence. The previous 25 closes must span at least three prior ATRs and visit one outer quarter, the other, then the first again. The current close must stay inside. The bounds freeze until a close escapes or 25 bars pass. Used visits cannot start another range. Gray alone implies no defined boundaries.
+In Steady mode the denser gray range takes precedence. The previous 25 closes must span at least three prior ATRs and visit one outer quarter, the other, then the first again. The current close must stay inside. The bounds freeze until a close escapes or 25 bars pass. Used visits cannot start another range. Faint gray has no defined boundaries.
 
 </details>
 
 ## Optional alerts
 
-Choose **Any alert() function call** for the four Crayon colors or for Cold Ribbon starts in either direction. Each script sends at most one combined alert per closed candle. Named conditions provide individual events.
+Choose **Any alert() function call** for the four Crayon events or for Cold Ribbon starts in either direction. Each script sends at most one combined alert per closed candle. Named conditions provide individual events.
 
 - **Crayon** offers failed rallies, failed selloffs, breaks and follow-through. For a one-bar turn, follow-through has three closes to cross the other end of the candle. A close beyond the failed extreme cancels the watch. Two-bar turns already have follow-through at confirmation.
 - **Cold Ribbon** offers starts, impulses, retests and range escapes. Resuming the same direction after neutral bars does not repeat a Steady local start. **Daily filter for starts** defaults to Off. On qualifying intraday charts, it limits combined starts to the first entry aligned with the [previous completed daily EMA order](https://www.tradingview.com/pine-script-docs/concepts/other-timeframes-and-data/#avoiding-repainting) per daily phase. Local colors and local named alerts stay independent.

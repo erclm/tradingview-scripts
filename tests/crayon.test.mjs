@@ -13,7 +13,7 @@ const neutral = [100, 101, 99, 100];
 const ten = Array(10).fill(neutral);
 const rejected = [100, 104, 99.5, 99.8];
 const broke = [100, 104, 99.5, 103.5];
-const colors = { '-1': '#F33D79', 1: '#00C5A0', 2: '#3787FF', '-2': '#F46B35' };
+const colors = { '-1': '#FF81A0', 1: '#50E0B6', 2: '#007961', '-2': '#B91D49' };
 const names = { '-1': 'Failed rally', 1: 'Failed selloff', 2: 'Break up', '-2': 'Break down' };
 const mirror = ([o, h, l, c]) => [200 - o, 200 - l, 200 - h, 200 - c];
 const last = (out, name) => out.series(name).at(-1);
@@ -160,6 +160,22 @@ test('A developing color can vanish or change. Neither preview nor a hidden prev
     assert.deepEqual(off.calls, []);
     assertClosed(await run([...ten, rejected], opts), -1, 104, rejected);
   }
+});
+
+test('All four live previews have the same hollow body and keep their own event code', async () => {
+  const fills = new Set();
+  for (const [point, event] of [
+    [rejected, -1], [mirror(rejected), 1], [broke, 2], [mirror(broke), -2],
+  ]) {
+    const out = await run([...ten, point], { forming: true });
+    assert.equal(last(out, 'Developing event'), event);
+    assert.equal(last(out, 'Closed event'), 0);
+    assert.deepEqual(out.calls, []);
+    fills.add(out.colors('Crayon').at(-1));
+  }
+  assert.equal(fills.size, 1);
+  assert.match(code, /color body = forming \? chart\.bg_color : ink/);
+  assert.match(code, /wickcolor=rim, bordercolor=rim/);
 });
 
 test('A five-bar cooldown blocks only the same kind of turn, then rearms on the sixth', async () => {

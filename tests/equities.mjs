@@ -1,13 +1,13 @@
 // Run python3 tests/equities.py first. Use --json for the underlying counts.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { booksFor, record, shades as names } from './paired.mjs';
 import { candle, replay } from './pine.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const prices = JSON.parse(read('equities-data.json'));
 const crayon = read('../crayon.pine'), ribbon = read('../cold-ribbon.pine');
 const day = 86_400_000, start = Date.parse('2015-01-01');
-const names = { '-1': 'pink', '1': 'mint', '2': 'blue', '-2': 'orange' };
 const percent = (k, n) => n ? +(100 * k / n).toFixed(2) : null;
 const median = values => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -55,16 +55,16 @@ async function audit(symbol, type, weekly) {
     counts[color] = events.slice(-sample.recentBars).filter(v => v === Number(code)).length;
     returns[color] = [];
   }
-  const risk = Object.fromEntries(['green', 'rose', 'chop', 'range', 'all'].map(k => [k, { n: 0, hits: 0 }]));
+  const risk = Object.fromEntries(['teal', 'rose', 'chop', 'range', 'all'].map(k => [k, { n: 0, hits: 0 }]));
   const pivots = [-1, 1].flatMap(side => [0, 1].map(age =>
     ({ side, age, n: 0, held: 0, all: 0, allHeld: 0, far: 0, farHeld: 0 })));
   const threshold = weekly ? .07 : .03;
   const captured = { pivots: 0, same: 0, next: 0, spent: [] };
-  const books = Object.fromEntries(['turn', 'break', 'follow'].map(k => [k, { until: 0, n: 0, totalBp: 0 }]));
+  const books = booksFor('turn', 'break', 'combined', 'follow');
   let breaks = 0, moved = 0, ordinary = 0;
   for (let i = first; i + 5 < bars.length; i++) {
     const future = bars.slice(i + 1, i + 6), entry = future[0];
-    const shade = range[i] ? 'range' : trend[i] > 0 ? 'green' : trend[i] < 0 ? 'rose' : 'chop';
+    const shade = range[i] ? 'range' : trend[i] > 0 ? 'teal' : trend[i] < 0 ? 'rose' : 'chop';
     const loss = future.some(b => b.adjClose / entry.adjOpen - 1 <= -threshold);
     for (const row of [risk[shade], risk.all]) {
       row.n++;
@@ -90,13 +90,9 @@ async function audit(symbol, type, weekly) {
     assert.ok(Number.isFinite(change));
     const net = side => 1e4 * (Math.sign(side) * change + 2 * Math.log1p(-.0005));
     const positions = { turn: Math.abs(event) === 1 && event, break: Math.abs(event) === 2 && event,
-      follow: follow[i] };
+      combined: event, follow: follow[i] };
     for (const [kind, signal] of Object.entries(positions)) {
-      const b = books[kind];
-      if (!signal || i < b.until) continue;
-      b.until = i + 5;
-      b.totalBp += net(signal);
-      b.n++;
+      record(books[kind], i, signal, change * 1e4, 5);
     }
     if (event) {
       // SPY represents SPX for returns only. Each color's cooldown prevents overlapping holds.
@@ -148,7 +144,7 @@ for (const [symbol, type] of [['SPX', 'index'], ['QQQ', 'fund'], ['NVDA', 'stock
 if (process.argv.includes('--json')) {
   console.log(JSON.stringify(rows, null, 2));
 } else {
-  console.log('Crayon through 2026-12-18. Pink, mint, blue and orange cover the last 250 days or 52 weeks. Total colored starts in 2015.');
+  console.log('Crayon through 2026-12-18. Shade counts cover the last 250 days or 52 weeks. Total colored starts in 2015.');
   console.log('Five-bar wick holds vs fresh extremes matched by side and age, then by a one-range minimum retreat.');
   console.table(rows.map(({ pivots, netBp, threshold, risk, eligible, breaks, moved, ordinary, captured, books, ...summary }) => summary));
   console.log('Exact local turns captured. Spent is the median fraction of the best five-close move already traveled.');
@@ -157,11 +153,13 @@ if (process.argv.includes('--json')) {
   for (const tf of ['1D', '1W']) groups.push(rows.filter(r => r.tf === tf && r.symbol !== 'NVDA'));
   console.table(groups.map(group => {
     const sum = fn => group.reduce((total, row) => total + fn(row), 0);
-    const net = key => (sum(r => r.books[key].totalBp) / sum(r => r.books[key].n)).toFixed(2);
+    const net = (key, field = 'totalBp') => (sum(r => r.books[key][field]) / sum(r => r.books[key].n)).toFixed(2);
     const same = sum(r => r.captured.same), next = sum(r => r.captured.next), n = sum(r => r.captured.pivots);
     return { symbol: group.map(r => r.symbol).join('+'), tf: group[0].tf, pivots: n, same, next,
       capturedPct: percent(same + next, n), spentPct: percent(median(group.flatMap(r => r.captured.spent)), 1),
-      turnBp: net('turn'), followBp: net('follow'), breakBp: net('break') };
+      turns: sum(r => r.books.turn.n), turnBp: net('turn'), inverseTurnBp: net('turn', 'inverseTotalBp'),
+      breakBp: net('break'), inverseBreakBp: net('break', 'inverseTotalBp'),
+      allBp: net('combined'), inverseAllBp: net('combined', 'inverseTotalBp'), followBp: net('follow') };
   }));
   console.log('Moves of two typical ranges either way within five closes after breaks vs all eligible bars.');
   console.log('Signed five-bar log returns in bp after 5 bp per side. SPY tracks returns for SPX signals.');
