@@ -36,6 +36,23 @@ A separate event study identifies fresh drops. A close must be at least 5% below
 - Only **8** had a prior pink failure. On the upside, 66 of 115 fresh rises had a prior shock and four had a prior mint failure.
 - On earlier BTC data the shock caught **33 of 101** fresh drops. The 68/105 figure varies with the period. It is the fraction of drops preceded by a shock, never the probability of a drop after seeing gold.
 
+### Comparing 15m, 1h and 4h on the same clock
+
+For a low-interruption BTC chart, **1h is a useful starting point**. In this comparison 15m highlighted almost four times as many candles and caught 11 additional drops. The 4h view was quieter and missed more events.
+
+| Chart | Colored closes | Further 5% either way | Fresh drops with a prior color | Eligible hours with a prior color | Median lead on those drops |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BTC 15m | 3,033 | 240 · 7.91% | 78/95 | 47.86% | 7.1h |
+| BTC 1h | 791 | 91 · 11.50% | 67/95 | 18.99% | 4h |
+| BTC 4h | 199 | 19 · 9.55% | 25/95 | 4.45% | 3h |
+| ETH 15m | 2,916 | 427 · 14.64% | 138/203 | 47.83% | 6.25h |
+| ETH 1h | 766 | 139 · 18.15% | 98/203 | 16.82% | 4h |
+| ETH 4h | 188 | 36 · 19.15% | 25/203 | 3.27% | 3h |
+
+All charts start after 514 four-hour bars, on March 27, 2022, and end before December 2026. Each colored close uses its own interval. For the forward test, use every 15-minute close over the next **12 hours** starting from the next open. The comparison includes all three colors. For example, 700 of the 791 BTC 1h colors had no qualifying move. The baseline on all hourly boundaries was 4.14% for BTC and 8.82% for ETH. Some forward windows overlap.
+
+For drop coverage, use the same hourly drop definition above. Require a color to have closed 1–12 hours before the crossing. Lead measures time from the first such color to that crossing, which can happen well after a decline began. On BTC 1h, a further 2.5% fall remained after a color in 45 of the 95 cases. There are 95 drops here versus 105 above because the shared warmup is longer. These are descriptive comparisons and do not select a trading strategy.
+
 ### Dec 4, 2026 · BTCUSDT perpetual
 
 These are UTC **close times** from the [Binance archive](https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-04.zip). This example influenced development. December 2026 was excluded from performance scoring.
@@ -88,6 +105,8 @@ npm --prefix tests run test:btc
 npm --prefix tests run audit:btc
 npm --prefix tests run audit:eth
 npm --prefix tests run audit:earlier
+node tests/timing.mjs
+node tests/timing.mjs --eth
 ```
 
-The first test runs offline and skips BTC examples until the fixture exists. The remaining commands verify downloaded archives against the checked-in SHA-256 manifests. The earlier check covers January 2020 through December 2021. The two main audits cover January 2022 through November 2026. They replay Crayon using [PineTS](https://github.com/LuxAlgo/PineTS), a separate runtime. The cross-market comparisons use independent historical calculations. Live feeds and loaded history can differ.
+The first test runs offline and skips BTC examples until the fixture exists. The archive commands verify downloads against the checked-in SHA-256 manifests. The last two commands reuse the downloaded data for the common 12-hour comparison. Add `--records` to include individual events and misses as JSON. The earlier check covers January 2020 through December 2021. The two main audits cover January 2022 through November 2026. They replay Crayon using [PineTS](https://github.com/LuxAlgo/PineTS), a separate runtime. The cross-market comparisons use independent historical calculations. Live feeds and loaded history can differ.

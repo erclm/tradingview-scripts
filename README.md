@@ -11,7 +11,7 @@ Two Pine Script v6 overlays for standard candles. Cold Ribbon shows the trend. C
 
 Add each public script to **Favorites**, then select both in **Indicators → Favorites** on any layout. To edit your own copies, paste each file into a separate [Pine Editor](https://www.tradingview.com/support/solutions/43000763320-how-to-work-with-pine-editor/) indicator.
 
-Leave **Market** on **Auto**. Use daily charts for stock swings. Crypto supports 15m, 1h, 4h and daily charts. Load at least 514 candles for Crayon's volatility baseline. A new listing can stay uncolored until it has enough history.
+Leave **Market** on **Auto**. Use daily charts for stock swings. For BTC, [start at 1h](EVIDENCE.md#comparing-15m-1h-and-4h-on-the-same-clock) for fewer interruptions than 15m. Check 4h and daily for the wider trend. Load at least 514 candles for Crayon's volatility baseline. A new listing can stay uncolored until it has enough history.
 
 ## Read the colors
 
