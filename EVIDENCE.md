@@ -58,6 +58,21 @@ We rebuilt unfinished bars using completed smaller candles. A snapshot was taken
 
 A color can disappear between snapshots. This reconstruction misses intrabar changes between samples. The first preview counts measure how often a color persists. They say nothing about return direction. A delayed data feed also delays the preview. See [TradingView bar states](https://www.tradingview.com/pine-script-docs/concepts/bar-states/) and [market data](https://www.tradingview.com/data-coverage/).
 
+### Does an earlier entry help?
+
+We kept the first colored snapshot of each candle even if its color later disappeared or changed. If no preview appeared, the early rule could still use the final color. The close rule used only final colors. Both rules took all four colors and skipped overlapping positions independently. The table shows trade counts and mean signed log changes after costs. One basis point (bp) is 0.01%.
+
+| Chart | Wait for close | First color | First color minus close, 95% interval |
+| --- | ---: | ---: | ---: |
+| SPX + QQQ weekly | 108 at −50.3 bp | 117 at −9.6 bp | −49.9 to +145.6 bp |
+| NVDA weekly | 55 at +433.3 bp | 64 at +189.1 bp | −481.8 to −23.2 bp |
+| BTC 1h | 1,976 at −20.2 bp | 2,235 at −21.4 bp | −6.5 to +3.9 bp |
+| BTC 4h | 510 at −13.8 bp | 599 at −25.9 bp | −37.7 to +9.8 bp |
+| ETH 1h | 1,932 at −21.8 bp | 2,182 at −20.9 bp | −5.4 to +6.8 bp |
+| ETH 4h | 528 at +3.4 bp | 600 at −11.4 bp | −42.7 to +13.3 bp |
+
+Entry was at the next session or 15-minute open after an observation. Exit was at the sixth subsequent weekly, hourly or four-hour open after the signal period, giving early entries extra exposure. Taking only previews and skipping close-only events averaged −58.9 bp over 91 weekly SPX and QQQ trades and −19.8 bp across 1,848 BTC hourly trades. The tests support using pale colors as a heads-up. Acting early had no consistent advantage.
+
 ## Breaks and volatility
 
 A move means **any** of the next five closes was at least two prior typical ranges above or below the next open. Measure from the open after confirmation so the initial break itself earns no credit. The all-bars and wide-bar comparisons use the same symbol mix as the marked breaks. A wide control has at least 1.5 times the typical true range and closes in an outer third while staying inside the ten-bar channel.
@@ -127,14 +142,29 @@ Each rule enters at the next open, holds five bars and exits at the sixth open. 
 
 On SPX and QQQ the 367 daily turn trades averaged −59.6 bp against −5.7 bp for the same mix of long and short directions applied to unconditional returns. The 95% calendar-block interval for the turn average was −102.8 to −20.6 bp. The 90 weekly observations had a wide interval of −131.1 to +231.5 bp. Across 81 names a separate next-open simulation holding only sage and staying in cash otherwise averaged 3.67% annualized versus 5.94% for the previous display and 12.56% for holding throughout. Exposure was substantially lower for the new ribbon.
 
+### Does the higher timeframe help?
+
+We grouped the first non-overlapping trade across all four colors by the **previous completed** weekly ribbon for daily equities and daily ribbon for intraday crypto. A positive event agreed with sage and a negative event agreed with rose. Requiring agreement left 170 of 465 daily SPX and QQQ trades. Those averaged −39.6 bp versus −42.8 bp overall. Across the 39 additional equity names, the aligned subset averaged −17.8 bp.
+
+Four-hour crypto looked more promising than the 15-minute and hourly results. The aligned subset averaged +9.9 bp over 1,581 observations on nine perpetuals. We repeated the comparison on the other 28 perpetuals using four-hour bars for the first time in this analysis. These contracts share the same market periods and had been examined on other intervals.
+
+| Four-hour check, additional 28 | Mean after costs | 95% calendar-block interval |
+| --- | ---: | ---: |
+| 4,959 aligned observations | +5.2 bp | −21.9 to +33.8 bp |
+| Difference from all 13,842 trades | +14.5 bp | −6.4 to +35.9 bp |
+| Difference from matching the same symbol and prior daily direction alone | +16.1 bp | −5.4 to +37.3 bp |
+| Aligned observations with 5 bp more cost per side | −4.8 bp | −31.9 to +23.8 bp |
+
+The daily direction control weights all eligible four-hour bars by the aligned sample’s symbol and side mix. A separate rule that skipped nonaligned events **before** checking overlap averaged +4.0 bp over 6,433 trades. That fell to −6.0 bp with the higher costs. Neither result justified adding another filter.
+
 ## Scope and limitations
 
 - **Sources** · [SPX](https://finance.yahoo.com/quote/%5EGSPC/history/), [QQQ](https://finance.yahoo.com/quote/QQQ/history/) and [NVDA](https://finance.yahoo.com/quote/NVDA/history/) use Yahoo Finance daily histories. Weeks end Friday. January 2015 through Dec 18, 2026 was scored after loading earlier history. Raw OHLC determines the signals. Returns use distribution-adjusted opens. SPX uses SPY for Crayon returns only. Its quoted index level supplies the ribbon risk test. The stock ribbon comparisons skip the first 100 bars.
-- **Crypto** · [Binance USD-M archives](https://github.com/binance/binance-public-data) provide candles and funding. Score January 2024 through November 2026 with earlier data for warm-up. The 37 contracts use hourly, daily and weekly candles. Nine also use 15m and 4h. Weeks start Monday UTC. Only complete aggregated bins are used.
+- **Crypto** · [Binance USD-M archives](https://github.com/binance/binance-public-data) provide candles and funding. Score January 2024 through November 2026 with earlier data for warm-up. The main replay covers 37 contracts at hourly, daily and weekly intervals. Nine also use 15m and 4h. The separate higher-timeframe check adds 4h for the other 28. Weeks start Monday UTC. Only complete aggregated bins are used.
 - **Costs** · 5 bp per side for equities and 10 bp per side for perpetuals, plus signed historical funding strictly after entry through exit. No leverage, separate borrow cost, taxes or market impact. Real fills can differ. Six subsequent bars are required for Crayon outcomes, five for ribbon risk. Counts of visible colors include the latest closed bars.
 - **Selection** · The initial group comprises SPX, 33 funds and 47 cash shares. Development used 15 equity names through 2014 and BTC/ETH through 2023. Earlier work and named examples exposed later prices. A separate check after publication used ten additional ETFs and 29 more shares. One intended ticker, BK, supplied no usable history and was excluded. These are selected historical samples with related instruments and survivorship risk. No test was a live forward trial. A shorter five-bar equity breakout rule lost money on the extra events in both original comparison groups and was discarded.
 - **Uncertainty** · The intervals above use 4,000 synchronized resamples of calendar months for daily and intraday results and quarters for weekly results. Matching and the model stay fixed. This preserves clustering within each block across instruments and omits uncertainty from trying different designs. The samples and controls can overlap.
-- **Verification** · PineTS ran the actual Pine files. A separate calculation agreed on Crayon event type and one- versus two-bar timing across 4,393,687 bars including warm-up on 369 symbol/interval combinations. Of 2,388,181 scored candles, 256,122 qualified. The stock ribbon’s flat-start correction affected only early CSCO and EWG history before 1997. The scored results were unchanged. Simulated open-bar tests and TradingView chart checks supplement the historical replay.
+- **Verification** · PineTS ran the actual Pine files. In the main replay, a separate calculation agreed on Crayon event type and one- versus two-bar timing across 4,393,687 bars including warm-up on 369 symbol/interval combinations. Of 2,388,181 scored candles, 256,122 qualified. The stock ribbon’s flat-start correction affected only early CSCO and EWG history before 1997. The scored results were unchanged. Simulated open-bar tests and TradingView chart checks supplement the historical replay.
 
 ## Reproduce the checks
 
@@ -152,6 +182,7 @@ node tests/audit.mjs btc-audit 240
 node tests/audit.mjs btc-audit 1440
 node tests/timing.mjs --from-2024
 node tests/timing.mjs --from-2024 --eth
+node tests/previews.mjs
 ```
 
-The included checks reproduce the named SPX, QQQ and NVDA cases, the BTC example and the BTC/ETH timing and return comparisons. Use `--json` with `equities.mjs` or `audit.mjs` for the underlying counts. The separate `audit:earlier` command covers 2020–21. The multi-asset cross-checks above used a larger local archive. This repository does not include vendor price data.
+The included checks reproduce the named SPX, QQQ and NVDA cases, the BTC example and the BTC/ETH timing and return comparisons. Use `--json` with `equities.mjs` or `audit.mjs` for the underlying counts. The preview check independently reconstructs open candles and asserts agreement with the Pine script on every evaluated close. Use `node tests/previews.mjs equities`, `btc` or `eth` to run individual fixtures. The separate `audit:earlier` command covers 2020–21. The multi-asset cross-checks above used a larger local archive. This repository does not include vendor price data.
