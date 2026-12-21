@@ -33,26 +33,90 @@ test('Steady preserves geometry and closed states survive an incomplete bar', as
   assert.equal(live.series('Trend state').at(-1), plain.series('Trend state').at(-1));
 });
 
-test('A gap requires the stock daily profile', async () => {
-  const bars = daily([...Array(30).fill([100, 101, 99, 100]), [103, 103, 99, 100]]);
-  const entry = await replay(crayon, bars);
-  assert.ok(entry.events.some(([, name]) => name === 'Failed stock gap'));
-  assert.equal(entry.calls.length, 1);
-  for (const inputs of [{ market: 'Crypto' }, { includeGaps: false }]) {
-    assert.deepEqual((await replay(crayon, bars, inputs)).events, []);
+test('The only chart marks are two band edges, a fill and candle color', () => {
+  for (const source of [ribbon, crayon]) {
+    assert.doesNotMatch(source, /\b(table|label|line|box|polyline)\.|\b(plotshape|plotchar|plotarrow|barcolor|plotbar|bgcolor|hline)\(|offset\s*=/);
+  }
+  assert.equal((ribbon.match(/^fill\(/gm) || []).length, 1);
+  assert.doesNotMatch(ribbon, /plotcandle\(/);
+  assert.equal((crayon.match(/^plotcandle\(/gm) || []).length, 1);
+  const visible = source => source.split('\n').filter(l => /\bplot\(/.test(l) &&
+    !l.includes('display=display.data_window') && !l.includes('alertcondition'));
+  assert.equal(visible(ribbon).length, 2);
+  assert.deepEqual(visible(crayon), []);
+});
+
+test('A shock needs a fresh crossing, waits 12 bars and never colors an open candle', async () => {
+  const wide = new Set([200, 513, 514, 518, 524, 525, 526, 528]);
+  const bars = daily(Array.from({ length: 540 }, (_, i) => wide.has(i)
+    ? [100, 104, 96, 100] : [100, 101, 99, 100]));
+  const result = await replay(crayon, bars);
+  const shocks = [513, 528];
+  assert.deepEqual(result.events, shocks.map(i => [i, 'Range shock']));
+  assert.deepEqual(result.calls.map(a => a.bar_index), shocks);
+  assert.deepEqual(result.colors('Crayon').flatMap((v, i) => Number.isNaN(v) ? [] : [[i, v]]),
+    shocks.map(i => [i, '#F6B442']));
+  const forming = candle([100, 120, 90, 110], Date.now() - 1000, hour);
+  const live = await replay(crayon, bars.concat(forming));
+  assert.deepEqual(live.events, result.events);
+  assert.ok(Number.isNaN(live.colors('Crayon').at(-1)));
+  assert.equal(live.series('Range multiple').at(-1), result.series('Range multiple').at(-1));
+});
+
+test('Gap risk includes the previous close. A flat or short series stays uncolored', async () => {
+  const history = Array(550).fill([100, 101, 99, 100]);
+  const gap = await replay(crayon, daily([...history, [110, 111, 109, 110]]));
+  assert.equal(gap.colors('Crayon').at(-1), '#F6B442');
+  almost(gap.series('Range multiple').at(-1), 5);
+  for (const rows of [Array(600).fill([100, 100, 100, 100]), history.slice(0, 400)]) {
+    const flat = await replay(crayon, daily(rows));
+    assert.deepEqual(flat.calls, []);
+    assert.ok(flat.colors('Crayon').every(Number.isNaN));
   }
 });
 
-test('Equal swing extremes wait for the last touch and a wick cannot break the level', async () => {
-  const bars = daily([
-    [10, 11, 9, 10], [10, 12, 9, 10], [10, 15, 9, 10], [10, 15, 8, 10], [10, 11, 9, 10],
-    [10, 12, 9, 10], [10, 16, 8, 14], [14, 15, 12, 15], [15, 19, 14, 18],
-  ]);
-  const result = await replay(crayon, bars, { manual: true, leftInput: 2, rightInput: 2 });
-  assert.deepEqual(result.events.filter(([, name]) => name === 'Swing high confirmed'), [[5, 'Swing high confirmed']]);
-  assert.deepEqual(result.series('Active high').slice(5, 8), [15, 15, 15]);
-  assert.ok(Number.isNaN(result.series('Broken high')[7]));
-  assert.equal(result.series('Broken high')[8], 15);
+test('Auto changes context with the instrument and interval, while candle rules stay fixed', async () => {
+  const rows = daily(Array.from({ length: 80 }, () => [100, 101, 99, 100]));
+  const probe = crayon + '\nplot(sweepBars, "Window")';
+  for (const [type, tf, window, spread, closes] of [
+    ['crypto', '15', 16, .22, 2], ['crypto', '60', 12, .20, 2], ['crypto', '240', 9, .18, 2],
+    ['crypto', '1D', 10, .18, 2], ['stock', '1D', 10, .20, 2], ['fund', '1W', 8, .18, 1],
+  ]) {
+    const context = await replay(probe, rows, {}, tf, type);
+    assert.equal(context.series('Window').at(-1), window);
+    const state = await replay(ribbon, rows, {}, tf, type);
+    assert.equal(state.series('Minimum spread in ATR').at(-1), spread);
+    assert.equal(state.series('Required closes').at(-1), closes);
+  }
+});
+
+test('One-bar and two-bar failures mirror correctly without recoloring the first candle', async () => {
+  // A steady decline follows a flat history. Reflect prices around 1,000 for the rising case.
+  const history = Array.from({ length: 560 }, (_, i) => {
+    const open = 1000 - 3 * Math.max(0, i - 520);
+    const close = 1000 - 3 * Math.max(0, i - 519);
+    return [open, open + 0.5, close - 0.5, close];
+  });
+  const one = [[880, 890, 878, 881], [881, 882, 876, 877]];
+  const two = [[880, 890, 879, 887], [887, 887.5, 873, 874]];
+  for (const [pattern, delay] of [[one, 0], [two, 1]]) {
+    for (const rising of [false, true]) {
+      const points = history.concat(pattern);
+      const bars = daily(rising ? points.map(([o, h, l, c]) => [2000 - o, 2000 - l, 2000 - h, 2000 - c]) : points);
+      const prefix = await replay(crayon, bars.slice(0, -1));
+      const result = await replay(crayon, bars);
+      const colors = result.colors('Crayon');
+      assert.deepEqual(colors.slice(0, -1), prefix.colors('Crayon'));
+      const ink = rising ? '#23D9C1' : '#FF658F';
+      assert.deepEqual(colors.slice(-2), delay ? [NaN, ink] : [ink, NaN]);
+      assert.equal(result.series('Failed extreme')[history.length + delay], rising ? 1110 : 890);
+      assert.equal(result.series('Follow-through').at(-1), rising ? 1 : -1);
+      assert.deepEqual(result.events.slice(-2), [
+        [history.length + delay, rising ? 'Failed selloff' : 'Failed rally'],
+        [history.length + 1, rising ? 'Upside follow-through' : 'Downside follow-through'],
+      ]);
+    }
+  }
 });
 
 function btc(minutes) {
@@ -82,6 +146,8 @@ test('BTC 1h separates the prior threshold, rejection and follow-through', optio
   const live = await crypto([...before, liveBar], 60);
   almost(live.series('Next test price').at(-1), 52547.8);
   assert.deepEqual(live.events, preview.events);
+  assert.ok(Number.isNaN(live.colors('Crayon').at(-1)));
+  assert.equal(close.colors('Crayon').at(-1), '#FF658F');
 });
 
 test('15m waits for bar two, 4h waits for its own close', optional, async () => {
@@ -90,10 +156,12 @@ test('15m waits for bar two, 4h waits for its own close', optional, async () => 
     const result = await crypto(bars, minutes);
     const names = i => result.events.filter(([n]) => n === i).map(([, name]) => name);
     if (minutes === 15) {
-      assert.deepEqual(names(bars.length - 2), ['High sweep watch']);
+      assert.deepEqual(names(bars.length - 2), ['Range shock']);
+      assert.equal(result.colors('Crayon').at(-2), '#F6B442');
       assert.equal(result.series('Follow-through').at(-1), -1);
     }
-    assert.ok(names(bars.length - 1).includes('High-volatility failure'));
+    assert.ok(names(bars.length - 1).includes('Failed rally'));
+    assert.equal(result.colors('Crayon').at(-1), '#FF658F');
     assert.equal(result.series('Failed extreme').at(-1), 52775);
   }
 });
@@ -132,8 +200,7 @@ test('Daily alignment uses only the previous completed day', optional, async () 
 
 test('Rejections expire, cancel on a close past the extreme, and ignore intrabar breaks', optional, async () => {
   const history = through(btc(60), event).slice(-1200);
-  const print = '\nplot(hotMoves, "Prior moves")\nplot(hotN, "Prior samples")';
-  const base = await replay(crayon + print, history, {}, '60', 'crypto');
+  const base = await replay(crayon, history, {}, '60', 'crypto');
   for (const [closes, expected] of [
     [[51717.1, 51800, 51700], true],
     [[51800, 51800, 51800, 51700], false],
@@ -143,30 +210,32 @@ test('Rejections expire, cancel on a close past the extreme, and ignore intrabar
     const later = closes.map((close, i) => candle(
       [close, close + 10, Math.min(51700, close), close], event + hour * i, hour,
     ));
-    const result = await replay(crayon + print, history.concat(later), {}, '60', 'crypto');
+    const result = await replay(crayon, history.concat(later), {}, '60', 'crypto');
     assert.equal(result.events.some(([i, name]) =>
       i >= history.length && name === 'Downside follow-through'), expected);
-    for (const field of ['Failed extreme', 'Prior samples', 'Prior moves', 'Next test price']) {
+    for (const field of ['Failed extreme', 'Follow-through level', 'Range multiple', 'Next test price']) {
       assert.deepEqual(result.series(field).slice(0, history.length), base.series(field));
     }
   }
 });
 
-test('Focus reduces dots without moving swings, and hiding the artwork preserves alerts', optional, async () => {
-  const bars = btc(60).slice(-1500);
-  const code = crayon + '\nplot((highDot ? 1 : 0) + (lowDot ? 1 : 0), "Dot count")';
-  const run = inputs => replay(code, bars, inputs, '60', 'crypto');
-  const focus = await run({});
-  const all = await run({ density: 'All' });
-  const hidden = await run({
-    priceTags: 'Off', swingMarks: 'Off', showTrigger: false,
-    showTest: false, tintBars: false, showStrokes: false, showLevels: false,
-  });
-  const sum = result => result.series('Dot count').reduce((a, b) => a + b, 0);
-  assert.ok(0 < sum(focus) && sum(focus) < sum(all));
-  for (const name of ['Swing high', 'Swing low', 'Broken high', 'Broken low']) {
-    assert.deepEqual(focus.series(name), all.series(name));
+test('Every colored close produces one combined alert. Pink and mint win ties with gold', optional, async () => {
+  const bars = btc(60);
+  const result = await crypto(bars, 60);
+  const colors = result.colors('Crayon');
+  const names = colors.map(() => new Set());
+  for (const [i, title] of result.events) names[i].add(title);
+  const expected = names.map(s => s.has('Failed rally') ? '#FF658F' : s.has('Failed selloff') ? '#23D9C1'
+    : s.has('Range shock') ? '#F6B442' : NaN);
+  assert.deepEqual(colors, expected);
+  const overlay = result.series('Crayon');
+  for (const [i, { open, high, low, close }] of bars.entries()) {
+    if (Number.isNaN(colors[i])) assert.ok(overlay[i].every(Number.isNaN));
+    else assert.deepEqual(overlay[i], [open, high, low, close]);
   }
-  assert.deepEqual(focus.events, hidden.events);
-  assert.deepEqual(focus.calls, hidden.calls);
+  assert.deepEqual(result.calls.map(a => a.bar_index), colors.flatMap((v, i) => Number.isNaN(v) ? [] : [i]));
+  for (const ink of ['#FF658F', '#23D9C1', '#F6B442']) assert.ok(colors.includes(ink));
+  const both = result.calls.filter(a => /Failed .*Range shock/.test(a.message));
+  assert.ok(both.length > 0);
+  for (const a of both) assert.notEqual(colors[a.bar_index], '#F6B442');
 });

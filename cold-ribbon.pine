@@ -7,16 +7,16 @@ indicator("Cold Ribbon", shorttitle="ColdRibbon", overlay=true)
 
 const string CORE = "Ribbon"
 const string PROFILE = "Hull smoothing · length / EMA weight"
-const string LOGIC = "Trend and signals"
+const string LOGIC = "Trend and alerts"
 const string STYLE = "Appearance"
 
-string market = input.string("Auto", "Market", options=["Auto", "Stock Swing", "Crypto"], group=CORE,
+string market = input.string("Auto", "Market", options=["Auto", "Stock Swing", "Crypto"], group=CORE, display=display.none,
      tooltip="Auto uses Stock Swing for stocks, funds, indices and depositary receipts, Crypto for crypto symbols, and balanced settings otherwise. Override for a misclassified feed. The band itself keeps its original 12/25 defaults.")
 float srcInput = input.source(close, "Source", group=CORE, display=display.none)
-int fastLen = input.int(12, "Fast / slow EMA", minval=1, group=CORE, inline="ema")
-int slowLen = input.int(25, "", minval=2, group=CORE, inline="ema")
+int fastLen = input.int(12, "Fast / slow EMA", minval=1, group=CORE, inline="ema", display=display.none)
+int slowLen = input.int(25, "", minval=2, group=CORE, inline="ema", display=display.none)
 
-bool autoProfile = input.bool(true, "Auto timeframe profile", group=PROFILE, tooltip="Auto selects one row based on the chart. Weight 0 uses only Hull smoothing. Weight 1 uses the raw EMA edges.")
+bool autoProfile = input.bool(true, "Auto timeframe profile", group=PROFILE, display=display.none, tooltip="Auto selects one row based on the chart. Weight 0 uses only Hull smoothing. Weight 1 uses the raw EMA edges.")
 int intraLen = input.int(3, "Up to 4h", minval=1, maxval=500, group=PROFILE, inline="i", active=autoProfile, display=display.none)
 float intraBlend = input.float(0.90, "", minval=0, maxval=1, step=0.05, group=PROFILE, inline="i", active=autoProfile, display=display.none)
 int dailyLen = input.int(5, "Over 4h to 1D", minval=1, maxval=500, group=PROFILE, inline="d", active=autoProfile, display=display.none)
@@ -26,25 +26,21 @@ float swingBlend = input.float(0.60, "", minval=0, maxval=1, step=0.05, group=PR
 int manualLen = input.int(8, "Manual", minval=1, maxval=500, group=PROFILE, inline="m", active=not autoProfile, display=display.none)
 float manualBlend = input.float(0.70, "", minval=0, maxval=1, step=0.05, group=PROFILE, inline="m", active=not autoProfile, display=display.none)
 
-string mode = input.string("Steady", "Regime mode", options=["Steady", "Classic"], group=LOGIC,
+string mode = input.string("Steady", "Regime mode", options=["Steady", "Classic"], group=LOGIC, display=display.none,
      tooltip="Steady waits for consecutive closes, holds through a slope pause and fades when quiet. Classic uses the original slope and spread test on each closed bar, with constant opacity.")
 bool steady = mode == "Steady"
-bool manualTrend = input.bool(false, "Override market thresholds", group=LOGIC, active=steady,
+bool manualTrend = input.bool(false, "Override market thresholds", group=LOGIC, active=steady, display=display.none,
      tooltip="The Data Window shows the thresholds in use. The fields below are manual defaults. Classic always uses the manual spread with one qualifying close.")
 float spreadInput = input.float(0.18, "Minimum EMA spread (ATR)", minval=0.01, step=0.01, group=LOGIC, active=manualTrend or not steady, display=display.none,
      tooltip="EMA separation divided by 14-bar ATR. Steady releases a trend below 60% of this threshold or when the EMAs meet or cross.")
 int closesInput = input.int(2, "Consecutive closes", minval=1, maxval=10, group=LOGIC, active=steady and manualTrend, display=display.none)
 string startFilter = input.string("Off", "Daily filter for starts", options=["Off", "Crypto through 1h", "All intraday"], group=LOGIC, display=display.none,
-     tooltip="Only the first local trend start matching the previous closed daily EMA order qualifies in each daily phase. This changes circles and the combined alert. Named local alerts and Trend state stay unfiltered. Daily EMAs always use the daily close.")
-string markers = input.string("Off", "Markers", options=["Off", "All", "Regimes", "Impulses", "Retests"], group=LOGIC, display=display.none,
-     tooltip="Circle = regime start. Triangle = expanding breakout. Diamond = wick retest. Marker visibility never disables alerts.")
-bool showBadge = input.bool(false, "Show last close summary", group=LOGIC)
-bool colorBars = input.bool(false, "Color candles", group=LOGIC)
+     tooltip="Only the first local trend start matching the previous closed daily EMA order qualifies in each daily phase. This only changes the combined alert. Named local alerts and Trend state stay unfiltered. Daily EMAs always use the daily close.")
 
 string palette = input.string("Soft Sage / Dusty Rose", "Palette", options=[
      "Soft Sage / Dusty Rose", "Classic Red / Green", "Muted Teal / Terracotta",
      "Olive Mist / Clay", "Slate Blue / Warm Sand", "Low-Contrast Mono"], group=STYLE, display=display.none)
-bool custom = input.bool(false, "Use custom colors", group=STYLE)
+bool custom = input.bool(false, "Use custom colors", group=STYLE, display=display.none)
 color customBull = input.color(#6F8F82, "Bull / bear", group=STYLE, inline="c", active=custom)
 color customBear = input.color(#D18A8A, "", group=STYLE, inline="c", active=custom)
 int fillTransp = input.int(42, "Fill transparency", minval=0, maxval=100, group=STYLE, display=display.none)
@@ -145,7 +141,7 @@ bool startBear = useDaily ? alignedBear : bearFlip
 
 color bullColor = custom ? customBull : bullPreset
 color bearColor = custom ? customBear : bearPreset
-// The band tracks live price. Use the last close for its Steady tint and summary.
+// The band tracks live price. Use the last close for its Steady tint.
 int lastDirection = barstate.isconfirmed ? direction : nz(direction[1])
 int lastCandidate = barstate.isconfirmed ? candidate : nz(candidate[1])
 float lastSpread = barstate.isconfirmed ? spreadAtr : spreadAtr[1]
@@ -153,22 +149,11 @@ color tint = (steady ? lastDirection >= 0 : fastEma >= slowEma) ? bullColor : be
 float opacity = not steady ? 1.0 : regime == 0 ? 0.32 : lastCandidate == 0 ? 0.62 : 1.0
 color edge = color.new(tint, 100 - (100 - edgeTransp) * opacity)
 color inside = color.new(tint, 100 - (100 - fillTransp) * opacity)
-topPlot = plot(ribbonTop, "Ribbon Top", edge, edgeWidth)
-bottomPlot = plot(ribbonBottom, "Ribbon Bottom", edge, edgeWidth)
+topPlot = plot(ribbonTop, "Ribbon Top", edge, edgeWidth, display=display.pane + display.data_window)
+bottomPlot = plot(ribbonBottom, "Ribbon Bottom", edge, edgeWidth, display=display.pane + display.data_window)
 fill(topPlot, bottomPlot, inside, title="Ribbon Fill")
-barcolor(colorBars ? color.new(tint, 100 - 100 * opacity) : na)
 
-bool showStarts = markers == "All" or markers == "Regimes"
-bool showImpulses = markers == "All" or markers == "Impulses"
-bool showRetests = markers == "All" or markers == "Retests"
-plotshape(showStarts and startBull, "Bull Regime", shape.circle, location.belowbar, bullColor, size=size.tiny, display=display.pane)
-plotshape(showStarts and startBear, "Bear Regime", shape.circle, location.abovebar, bearColor, size=size.tiny, display=display.pane)
-plotshape(showImpulses and bullImpulse and not (showStarts and startBull), "Bull Impulse", shape.triangleup, location.belowbar, bullColor, size=size.tiny, display=display.pane)
-plotshape(showImpulses and bearImpulse and not (showStarts and startBear), "Bear Impulse", shape.triangledown, location.abovebar, bearColor, size=size.tiny, display=display.pane)
-plotshape(showRetests and bullRetest, "Bull Retest", shape.diamond, location.belowbar, bullColor, size=size.tiny, display=display.pane)
-plotshape(showRetests and bearRetest, "Bear Retest", shape.diamond, location.abovebar, bearColor, size=size.tiny, display=display.pane)
-
-// Crayon reads this signed state via input.source(). Keep diagnostics off the chart scale.
+// Optional values in the built-in Data Window. No price-scale annotations.
 plot(regime, "Trend state", display=display.data_window, precision=0)
 plot(age, "Bars in trend", display=display.data_window, precision=0)
 plot(lastSpread, "EMA spread in ATR", display=display.data_window, precision=2)
@@ -177,18 +162,6 @@ plot(confirmBars, "Required closes", display=display.data_window, precision=0)
 
 plot(useDaily ? daySide : na, "Previous daily direction", display=display.data_window, precision=0)
 plot(useDaily ? matchedSide : na, "First match in daily phase", display=display.data_window, precision=0)
-
-if showBadge and barstate.islast
-    var table badge = table.new(position.bottom_right, 3, 1)
-    string profile = not steady ? "Classic" : manualTrend ? "Manual" : crypto ? "Crypto" : stock ? "Stock Swing" : "Balanced"
-    if useDaily
-        profile += daySide == 1 ? " · 1D up" : daySide == -1 ? " · 1D down" : " · 1D flat"
-    string trend = regime == 0 ? "Quiet" : regime == 1 ? "Bull" : "Bear"
-    string detail = regime == 0 ? "" : " · " + str.tostring(age) + (age == 1 ? " bar" : " bars")
-    string phase = lastSpread < minSpread ? "Compressed" : lastCandidate == 0 ? "Pause" : regime == 0 ? "Building" : "Aligned"
-    table.cell(badge, 0, 0, profile, text_color=chart.fg_color, bgcolor=color.new(chart.bg_color, 12), text_size=size.small)
-    table.cell(badge, 1, 0, trend + detail, text_color=chart.fg_color, bgcolor=color.new(tint, 72), text_size=size.small)
-    table.cell(badge, 2, 0, phase + " · " + str.tostring(lastSpread, "0.00") + " ATR", text_color=chart.fg_color, bgcolor=color.new(chart.bg_color, 12), text_size=size.small)
 
 alertcondition(bullFlip, "Bull Regime Started", "Cold Ribbon · {{ticker}} {{interval}} · Bull regime started at {{close}}")
 alertcondition(bearFlip, "Bear Regime Started", "Cold Ribbon · {{ticker}} {{interval}} · Bear regime started at {{close}}")

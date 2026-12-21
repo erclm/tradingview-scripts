@@ -1,86 +1,83 @@
-# What Crayon knew at each close
+# What the colors told us
 
-**The clearest result was less clutter.** On 43,080 hourly BTCUSDT perpetual candles, Focus drew 1,463 swing dots versus 6,050 with every swing visible. That is 75.8% fewer. The same highs and lows still drive the structural levels.
+**Gold flagged a higher chance of a large move in either direction. The tests did not establish a profitable buy or sell rule.** On 43,080 Binance BTCUSDT perpetual hourly bars from January 2022 through November 2026, Crayon colored 816 bars. It left **98.11%** untouched. There were 659 gold, 87 pink and 70 mint candles.
 
-**The hourly BTC test did not establish a profitable direction.** Trading the direction of all 157 high-volatility failures for five hours produced a mean of −24.66 basis points after modeled costs and funding. The median was −39.47 bp and 36.31% finished positive. A basis point is 0.01%. These are historical event measurements. The scripts do not place orders.
+## What happened after gold?
 
-## Dec 4, 2026 · BTCUSDT perpetual
+Start at the **next open**. Count a move if any of the next 12 closes is at least 5% above or below that price. Wicks do not count. The all-hours column includes gold hours and overlapping windows. The earlier 2020–21 histories were replayed after freezing the published rules.
 
-Candle **close times** below are UTC. Prices are in USDT. Data come from the [Binance USD-M archive for Dec 4](https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-04.zip). This example helped shape the rule. All of December 2026 was excluded from scoring.
+| Hourly perpetual | Visible gold | All eligible hours | Gold vs earlier hours with similar ATR |
+| --- | ---: | ---: | ---: |
+| BTC 2022–Nov 2026 | 64/659 · **9.71%** | 1,569/42,555 · 3.69% | 62/656 vs 39/656 |
+| ETH 2022–Nov 2026 | 102/655 · **15.57%** | 3,377/42,555 · 7.94% | 97/648 vs 72/648 |
+| BTC 2020–21 | 53/249 · **21.29%** | 1,836/17,019 · 10.79% | 49/242 vs 39/242 |
+| ETH 2020–21 | 68/205 · **33.17%** | 3,306/17,019 · 19.43% | 65/199 vs 56/199 |
 
-| Close | Chart | What was visible |
-| --- | --- | --- |
-| 13:00 | 1h | The high was 52,547.7 and the close was 51,961.1. The next candle had to reach **52,547.8** or higher for a possible failed rally. The eventual high was unknown. |
-| 13:45 | 15m | A gold watch appeared on the sweep to **52,775**. The next close still had to break 51,966.6 and meet the other two-bar conditions. |
-| 14:00 | 15m | The close at 51,863 confirmed the two-bar failure. The tag belongs on this second bar. |
-| 14:00 | 1h | A pink one-bar failure printed at **52,775**. The upper wick was 77% of the range. By then price had already fallen 1.73% from the high. The next test was a close below **51,717.1** within three bars. |
-| 15:00 | 1h | Price closed at **51,466.3**. This was the first confirmed follow-through. |
-| 16:00 | 4h | The four-hour candle closed at 51,120. Only now could this interval mark the failure. |
+For BTC in 2022–26, **595 of 659** gold candles saw no further 5% move by this definition. Of the other 64, 33 went up and 31 down. The full range-shock condition occurred 667 times, including eight candles where pink or mint took visual priority. Across those 667 shocks, 33 went up and 33 down.
 
-The original 12-bar wick test required clearing 53,615.3. A local rejection inside that wider range could slip through. The new rule checks for a rebound within an established decline and a close back under the nearby highs. The mirror case is a pullback that fails in an uptrend. The [rule and timeframes](README.md#failed-rallies-and-selloffs) use no specific price or date.
+### How much is already in volatility?
 
-**A miss on Nov 21.** The 08:00 hourly close flagged a failed rally at 58,649.7. Price traded down to 57,351.8 in the next hour. The next three closes were 57,773.5, 57,991.5 and 57,908.6. All were above 57,711.2. The test expired without downside follow-through. By 13:00 BTC had closed above the original high at 58,832.4. [Nov 21 archive](https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-11-21.zip)
+For each gold candle, find the closest uncolored ATR(14)/close reading on the same asset within the prior year. Require a relative difference of at most 5% and at least 12 bars between closes. Each reading includes its own candle. Outcomes play no role in the match. A control can repeat. BTC had 647 distinct controls for 656 matches.
 
-## How early and how often
-
-The hourly replay spans January 2022 through November 2026. It uses standard candles with a 0.1 tick for the prospective guide.
-
-- **123 of 157** high-volatility tags had a price guide immediately before the probe. That includes updated guides that did not generate another alert.
-- **911** first-in-sequence nearby alert conditions fired in windows with 12 subsequent closes available. The next bar reached the displayed price 443 times. Only **77** completed the corresponding one- or two-bar failure. That is 8.45% of alerts.
-- **76** gold watches produced only **10** two-bar failures. These watches describe one possible path to confirmation. A probe can qualify for a two-bar failure without meeting the stricter gold-watch filters.
-
-The first count looks backward from tags. The second starts from alerts. Neither estimates a trade win rate. For a quiet chart, use **Focus**, keep the ribbon markers off and choose Crayon’s **High-volatility failure** alert condition if you want only the tagged events. Swing dots wait for later closes. They are intentionally delayed.
-
-## Does it flag unusual movement?
-
-High volatility means the most recent 14-bar ATR as a share of price was at least 1.5 times the median of the preceding 500 readings. This is measured before the probe. For each test, start at the next open and ask if **any of the next 12 closes** is at least 5% away in either direction. Sample the first eligible event and skip overlapping windows per asset across both directions and both volatility groups. The trend control uses the same prior 25/100 EMA separation and slope without requiring a rejection. The last column uses a separate five-hour return window.
-
-| Hourly perpetual sample | High-volatility failures | Other failures | High-volatility trend alone | Mean net after a high-volatility failure |
+| Matched sample | Pairs | Gold | Matched | Difference in percentage points, 95% interval |
 | --- | ---: | ---: | ---: | ---: |
-| BTC only, also included in the first group | 10/126 · 7.94% | 26/695 · 3.74% | 42/288 · 14.58% | −24.66 bp |
-| First 9 markets | 27.77% of 1,102 | 9.42% | 25.81% | −1.17 bp |
-| Next 16 markets | 37.83% of 1,718 | 13.75% | 32.52% | +1.41 bp |
-| Last 12 markets | 41.63% of 1,141 | 17.18% | 37.55% | −0.57 bp |
+| BTC 1h, 2022–Nov 2026 | 656 | 9.45% | 5.95% | +3.51 [0.66, 6.59] |
+| All 49 perpetuals 1h, same period | 26,293 | 28.51% | 23.46% | +5.05 [3.33, 6.91] |
+| BTC and ETH 1h, 2020–21 | 441 | 25.85% | 21.54% | +4.31 [−1.36, 9.79] |
+| 44 stocks and ETFs 1D, 2022–Nov 2026 | 447 | 64.65% | 57.05% | +7.61 [−0.42, 14.93] |
 
-Large moves were more common when volatility was already elevated. **The simpler trend control beat the rejection on BTC for this measure.** In an additional comparison, 10 of 127 BTC tags and 18 of 127 matched earlier hours were followed by a 5% move. This comparison first filtered for high volatility, spaced events by 12 hours and required a prior match, so its denominator differs. Matches used the same contract and trend direction, similar relative range and ATR, and no simultaneous failure. Controls could repeat.
+The stock window spans 12 trading bars. The stock and earlier crypto intervals include zero. A different simple baseline also performed well. The first cross of ATR/price to 1.5 times its earlier 500-bar median, with a 12-bar cooldown, preceded 21 moves in 264 BTC events (7.95%). The full shock rule's advantage over that baseline was +1.94 points [−1.18, 4.93]. Across 49 contracts it was +0.22 points [−2.00, 2.68]. A volatility warning has limited value as a directional forecast.
 
-Direction is a separate question. In the last 12 markets, 22.35% of the high-volatility cases moved at least 5% with the tag and 20.86% moved that far against it. Both can happen. A tooltip counts both directions together. It uses only windows fully completed before that tag, so it depends on how much history TradingView has loaded.
+## How early was the warning?
 
-### Did waiting help?
+A separate event study identifies fresh drops. A close must be at least 5% below the highest open of its last 12 bars, including its own. The previous 12 closes must not have crossed their corresponding thresholds. Begin at bar index 527. Count only warnings on the 12 bars **before** the crossing.
 
-Across the 37 contracts, 5,001 high-volatility failures on 1h averaged **+0.12 bp** net over five hours, with a 95% block-bootstrap interval from **−26.25 to +25.08 bp**. Starting after follow-through instead gave +7.82 bp on 3,844 events, with an interval from −21.51 to +37.69 bp. The groups contain different events. BTC alone averaged −8.98 bp after follow-through.
+- BTC had 105 fresh drops in 2022–Nov 2026. **68** had a prior range shock. These warning windows covered 17.01% of eligible hours. In 46 cases the drop from an open immediately following a warning to the crossing close was still at least 2.5%.
+- Only **8** had a prior pink failure. On the upside, 66 of 115 fresh rises had a prior shock and four had a prior mint failure.
+- On earlier BTC data the shock caught **33 of 101** fresh drops. The 68/105 figure varies with the period. It is the fraction of drops preceded by a shock, never the probability of a drop after seeing gold.
 
-At 24 hours the average across contracts rose to +24.74 bp, but the median was −45.50 bp. The 95% interval ran from −44.35 to +89.87 bp. BTC’s five largest gains alone exceeded its total measured gain at this horizon. Changing the horizon after looking at results introduces selection bias.
+### Dec 4, 2026 · BTCUSDT perpetual
 
-On 44 US daily stocks and ETFs, 1,365 failures across all volatility levels averaged −17.72 bp after modeled costs over five bars. The same trend context alone averaged −17.75 bp. The stock gap and swing annotations can still be used independently.
+These are UTC **close times** from the [Binance archive](https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-04.zip). This example influenced development. December 2026 was excluded from performance scoring.
 
-## Cold Ribbon and swing breaks
+| Close | Chart | Information available |
+| --- | --- | --- |
+| 13:00 | 1h | The built-in Data Window gave 52,547.8 as the minimum reach for a possible failed rally on the next candle. The eventual high was unknown. |
+| 13:45 | 15m | A gold candle reached **52,775**. Its unusually large range was known. A failed rally still needed confirmation. |
+| 14:00 | 15m | The next candle closed at 51,863, below the first low of 51,966.6. The second candle turned pink. |
+| 14:00 | 1h | The one-hour rejection turned pink. Price had already fallen **1.73%** from 52,775. |
+| 15:00 | 1h | A close at 51,466.3 broke the rejection low of 51,717.1. This was the first follow-through. |
+| 16:00 | 4h | The four-hour candle closed at 51,120. Only then did it qualify. |
 
-A separate long-or-cash comparison used 34 additional US stocks and ETFs and six additional spot pairs for January 2024 through November 2026. After exploring rules on other assets, one rule per chart group was fixed before evaluating these names. Each position changed at the next open. The table shows annualized mean log growth after costs minus each asset’s gross log growth times the fraction of time invested, in percentage points. The comparison uses realized exposure and zero cash yield.
+The [rules](README.md#failed-rallies-and-selloffs) contain no instrument price or date. Of 911 first nearby-test readings in the hourly BTC study, 443 reached their target on the next candle and only 77 completed the failure. This is why the optional next-test value stays off the chart.
 
-| Chart | Rule under test | Timing difference | 95% interval |
-| --- | --- | ---: | ---: |
-| Stocks 1D | Swing break on high volume with no bear state | −2.92 | −6.02 to +0.10 |
-| Spot 15m | First matching bull start in a completed daily bull phase | +11.62 | −20.73 to +48.18 |
-| Spot 1h | Same daily filter | +13.81 | −15.99 to +47.15 |
-| Spot 4h | Swing break above EMA 200 | +15.67 | −11.83 to +49.74 |
-| Spot 1D | Swing break above EMA 200 | +4.86 | −30.48 to +49.43 |
+**A miss on Nov 21.** A pink 08:00 candle rejected 58,649.7. A later wick passed 57,711.2, but the next three closes were 57,773.5, 57,991.5 and 57,908.6. The test expired. By 13:00 BTC had closed above the original high at 58,832.4. [Nov 21 archive](https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-11-21.zip)
 
-All five intervals include zero. Stocks required 1.25 times the prior 20-bar average volume and exited on a close below an active low or a bear state. This was a research rule. The intraday simulation held until the prior completed daily EMA 12/25 phase ended. The optional daily filter on the chart filters starts only. The 4h and daily crypto rules exited on a close at or below EMA 200 or through an active low.
+## Did direction pay?
 
-On 15m, using every bullish Steady regime produced 8,660 round trips and −61.23% annualized geometric growth. The daily filter plus longer hold produced 108 round trips and +9.02%. The daily condition alone produced +11.27%. Much of the improvement came from avoiding turnover. The intraday trigger did not beat this simpler comparison.
+For pink, measure the signed change in the falling direction. For mint, measure the rising direction. Enter at the next open, exit five bars later and include modeled costs and funding. One basis point (bp) is 0.01%.
 
-In a further 4h test on 23 other spot pairs from a [January 2022 snapshot](https://coinmarketcap.com/historical/20220102/), only 12 finished positive from March 2022 to November 2026. Four histories ended early. The median total return fell from +11.54% to −4.27% when costs doubled. The mean of the individual worst drawdowns was 57.94% at base costs.
+| Five-bar test | Events | Mean net bp | 95% interval in bp |
+| --- | ---: | ---: | ---: |
+| BTC 1h pink or mint | 157 | −24.66 | [−54.59, +4.05] |
+| BTC 1h after follow-through | 107 | −8.98 | [−44.54, +27.59] |
+| 37 perpetuals 1h pink or mint | 5,001 | +0.12 | [−26.25, +25.08] |
+| 37 perpetuals 1h after follow-through | 3,844 | +7.82 | [−21.51, +37.69] |
 
-## Method and limits
+Only 36.31% of the 157 BTC observations were positive. Counts after follow-through use a different starting set. The earlier BTC and ETH five-hour averages were −16.98 and +15.77 bp. The signs varied by instrument.
 
-- [Binance public data](https://github.com/binance/binance-public-data) supplied 15m bars, aggregated on UTC boundaries, and [USD-M funding history](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Get-Funding-Rate-History). Where monthly futures files had holes, daily archives supplied the missing bars. MKR stopped at the last available funding record on Sep 8, 2025. [Yahoo Finance](https://finance.yahoo.com/quote/SPY/history/) supplied daily equity data. Stock signals use quoted candles and returns use the adjusted-close ratio applied to the open.
-- The first perpetual group was BTC, ETH, SOL, BNB, XRP, LINK, ADA, DOGE and LTC. The second was DOT, AVAX, UNI, ALGO, NEAR, BCH, ATOM, TRX, XLM, MANA, AXS, VET, SAND, FIL, THETA and EGLD. The third was AAVE, COMP, ETC, RUNE, SUSHI, MKR, ZEC, DASH, ZIL, IOTA, KSM and CRV. The last two groups used the same preset volatility threshold. They share market dates and common risks. This is a historical comparison, with no live forward test.
-- A five-bar observation starts at the [open after the signal](https://www.tradingview.com/pine-script-docs/concepts/strategies/) and ends five opens later. For direction, use the signed log change. Charge 10 bp each way in crypto and 5 bp in equities as assumptions for trading friction. Add twice the log of one minus that cost. Perpetual returns also subtract the signed sum of funding rates strictly after entry through exit, rounded to the scheduled hour. This approximates funding. Crayon’s built-in check excludes funding.
-- The primary failure and trend comparisons skip overlapping five-bar windows within each family and symbol, then space the movement sample by 12 bars. They require an established volatility baseline. Alternative horizons sample high-volatility observations separately. Uncertainty ranges use 10,000 synchronized circular date-block resamples, 30 calendar days for crypto and 20 trading dates for stocks. Ranges are descriptive and unadjusted for repeated comparisons.
-- Assets were selected for availability. Many share the same market shocks. Outliers, surviving symbols, feed revisions, the warmup period and actual execution costs can change these results. There is no leverage, order book simulation, borrow model or live execution. A bearish signed log change measures direction only. It omits the mechanics of a short trade.
+**Why there are no dots.** On six additional spot pairs, ordinary confirmed swings averaged −20.37, −18.83, −22.42 and −10.86 bp after costs over five bars at 15m, 1h, 4h and 1D respectively. A separate candidate required a range shock closing outside the prior swing window in the direction of the previous 12/25 EMA order. The mean was −8.96 bp for 289 BTC hourly cases, −10.05 bp for 9,336 hourly cases across 37 contracts and −40.98 bp for 240 daily equity cases. Neither marker is in the public scripts.
 
-## Reproduce the BTC check
+**Cold Ribbon is lagging context.** In a separate 2024–Nov 2026 spot comparison, using every 15m bull regime produced 8,660 round trips across six pairs. Taking the first matching start per prior daily bull phase and holding until the phase ended produced 108. Their annualized geometric growth estimates were −61.23% and +9.02% after assumed costs. The previous daily order alone yielded +11.27%. Turnover and holding periods changed together. The daily option filters notifications only.
+
+## Data and limits
+
+- [Binance public archives](https://github.com/binance/binance-public-data) supplied UTC 15m bars and [funding history](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Get-Funding-Rate-History). [Yahoo Finance](https://finance.yahoo.com/quote/SPY/history/) supplied daily equity data. Equity signals use quoted bars and returns use opens scaled by the adjusted-close ratio.
+- The 37 perpetuals included BTC, ETH, SOL, BNB, XRP, LINK, ADA, DOGE, LTC and two extensions of 16 and 12 contracts. The range study added XTZ, BAT, CHZ, KAVA, QTUM, SNX, YFI, ANKR, ZRX, GRT, ENS and DYDX after fixing the rule. Data end at each instrument's last available history. The additional 12 contributed 2,146 moves after 6,550 shocks (32.76%) against 17.37% of eligible hours.
+- Directional returns use signed open-to-open log changes, less 10 bp per side in crypto or 5 bp in stocks via two log cost factors. Funding is the signed sum strictly after entry through exit, rounded to its scheduled hour. Directional samples skip overlapping holds. The return proxy excludes borrow, sizing, leverage, order-book impact and actual execution. Results describe observations rather than a funded account.
+- Intervals use 10,000 synchronized circular block resamples of 30 calendar days for crypto and 20 trading dates for equities. Matches are grouped by the gold event date. Reused controls, instrument selection, shared shocks, warmup, alternate holding periods and repeated comparisons limit inference. No adjustment was made for searching across ideas. All results are historical.
+
+## Reproduce the BTC and ETH checks
 
 From the repository root with a recent Node.js, npm and Python 3 installed, run the following commands.
 
@@ -89,6 +86,8 @@ npm --prefix tests ci --ignore-scripts
 npm --prefix tests test
 npm --prefix tests run test:btc
 npm --prefix tests run audit:btc
+npm --prefix tests run audit:eth
+npm --prefix tests run audit:earlier
 ```
 
-The first test command runs offline after installation and skips archive tests until a fixture exists. The next downloads 11 checksum-pinned archives for the two examples. The last downloads 118 monthly archives for the hourly BTC counts, movement rates, five-hour returns and trend control. Raw data stay local. The tests use [PineTS](https://github.com/LuxAlgo/PineTS) to run the Pine source. PineTS is a separate runtime. Check your feed, settings and bar closes on TradingView as well.
+The first test runs offline and skips BTC examples until the fixture exists. The remaining commands verify downloaded archives against the checked-in SHA-256 manifests. The earlier check covers January 2020 through December 2021. The two main audits cover January 2022 through November 2026. They replay Crayon using [PineTS](https://github.com/LuxAlgo/PineTS), a separate runtime. The cross-market comparisons use independent historical calculations. Live feeds and loaded history can differ.

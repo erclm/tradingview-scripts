@@ -5,8 +5,8 @@ export function candle([open, high, low, close, volume = 0], openTime, duration)
   return { openTime, open, high, low, close, volume, closeTime: openTime + duration - 1 };
 }
 
-export async function replay(code, bars, inputs = {}, interval = '1D', type = 'stock', dailyBars) {
-  const scale = type === 'crypto' ? 10 : 100;
+export async function replay(code, bars, inputs = {}, interval = '1D', type = 'stock', dailyBars,
+  scale = type === 'crypto' ? 10 : 100) {
   const provider = {
     configure() {},
     getMarketData: async (_, tf) => dailyBars && ['1D', 'D', '1440'].includes(tf) ? dailyBars : bars,
@@ -23,6 +23,7 @@ export async function replay(code, bars, inputs = {}, interval = '1D', type = 's
   assert.equal(new Set(calls.map(a => a.bar_index)).size, calls.length);
   assert.ok(calls.every(a => a.freq === 'once_per_bar_close' && !/NaN|undefined/.test(a.message)));
   return {
+    colors: name => out.plots[name].data.map(p => p.options.color),
     series: name => out.plots[name].data.map(p => p.value),
     events: out.alerts.filter(a => a.type === 'alertcondition').map(a => [a.bar_index, a.title]),
     calls,

@@ -2,3 +2,6 @@ node_modules/
 btc-15m.json
 __pycache__/
 btc-audit.json
+btc-earlier.json
+eth-earlier.json
+eth-audit.json
