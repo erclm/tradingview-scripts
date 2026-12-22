@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { aggregate, candle, replay } from './pine.mjs';
+import { aggregate, candle, replay } from './legacy.mjs';
 
 const code = readFileSync(new URL('../crayon.pine', import.meta.url), 'utf8');
 const fixture = new URL('btc-15m.json', import.meta.url);
@@ -47,14 +47,17 @@ function assertClosed(out, event, level, point) {
   assert.equal(out.calls.at(-1).bar_index, i);
 }
 
-test('Only candle color reaches the chart. Future price moves cannot change a past mark', async () => {
+test('All events only colors candles. Future price moves cannot change a past mark', async () => {
   assert.doesNotMatch(code, /\b(table|label|line|box|polyline|request)\.|\b(plotshape|plotchar|plotarrow|plotbar|bgcolor|hline|fill)\(|offset\s*=/);
-  assert.ok(code.split('\n').filter(line => /^plot\(/.test(line)).every(line => line.includes('display=display.data_window')));
+  const visible = code.split('\n').filter(line => /^plot\(/.test(line) && !line.includes('display=display.data_window'));
+  assert.equal(visible.length, 2);
+  assert.ok(visible.every(line => line.startsWith('plot(showTurn and ') && line.includes('plot.style_circles')));
   const history = [...ten, rejected, neutral, neutral, mirror(broke), mirror(rejected), neutral, broke, neutral];
   for (const [type, tf] of [['index', '1D'], ['fund', '1W'], ['stock', '1D'], ['crypto', '60']]) {
     const past = await run(history, { type, tf });
     const extended = await run([...history, [100, 220, 20, 205], [205, 210, 1, 3]], { type, tf });
     assert.ok(past.calls.length > 0);
+    for (const key of ['Swing high', 'Swing low']) assert.ok(past.series(key).every(Number.isNaN));
     for (const field of ['Closed event', 'Two-bar turn', 'Event level', 'Failed extreme', 'Follow-through']) {
       assert.deepEqual(extended.series(field).slice(0, history.length), past.series(field));
     }

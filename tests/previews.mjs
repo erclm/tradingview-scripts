@@ -3,7 +3,7 @@
 // candle closes with a different color or with no mark at all.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { candle, replay } from './pine.mjs';
+import { candle, replay } from './legacy.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const code = read('../crayon.pine');

@@ -1,5 +1,7 @@
 # What if you invert Crayon?
 
+> Archived study of **All events** and the earlier ribbon. See [current timing, defaults and results](DECISIONS.md) for Structure and Turns.
+
 **Reversing the daily SPX and QQQ turns averaged +0.396% after modeled costs. The result was too fragile to use as a general trading rule.** The same approach lost money on the earlier SPX and QQQ sample, weekly stocks and every pooled crypto interval. No signal, threshold or alert was changed to exploit the result.
 
 [Reading the shades](README.md#read-the-colors) · [Timing and level tests](EVIDENCE.md) · [Reproduce the named examples](#reproduce-the-named-examples)

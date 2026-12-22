@@ -1,5 +1,7 @@
 # Crayon timing and the adaptive stock ribbon
 
+> Archived study of **All events** and the earlier ribbon. See [current timing, defaults and results](DECISIONS.md) for Structure and Turns.
+
 **The clearest use is to mark a level and identify the current market conditions.** On SPX and QQQ, most marked highs and lows held for five more daily candles. Much of that came from waiting for price to move away. Entering every turn at the next open lost money after modeled costs. The ribbon distinguished periods of greater downside risk on those two charts, but that result did not hold consistently across individual stocks.
 
 [How to read the colors](README.md#read-the-colors) · [Inverse trades after costs](INVERSE.md) · [Earlier rules and results](https://github.com/erclm/tradingview-scripts/blob/19f1f1e11076efd0896c6be972c6a6e6bf9a8fe5/EVIDENCE.md) · [Reproduce the checks](#reproduce-the-checks)

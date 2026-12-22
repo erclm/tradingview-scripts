@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { booksFor, record, shades as names } from './paired.mjs';
-import { candle, replay } from './pine.mjs';
+import { candle, replay } from './legacy.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const prices = JSON.parse(read('equities-data.json'));

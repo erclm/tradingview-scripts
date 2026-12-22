@@ -6,7 +6,7 @@
 // The forward and episode windows can overlap. Neither measures trade returns.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { aggregate, replay } from './pine.mjs';
+import { aggregate, replay } from './legacy.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const eth = process.argv.includes('--eth');

@@ -4,27 +4,124 @@
 //@version=6
 indicator("Crayon", shorttitle="Crayon", overlay=true, behind_chart=false)
 
-string market = input.string("Auto", "Market", options=["Auto", "Stock Swing", "Crypto"], display=display.none,
-     tooltip="Auto recognizes stocks, funds, indices and depositary receipts. Equity charts use five bars for turns and the mean of ten true ranges. Crypto and other feeds use ten bars and the median. Use Stock Swing to override a proxy feed.")
-bool live = input.bool(true, "Preview the open candle", display=display.none,
-     tooltip="An outlined candle is still forming. Its color may change or disappear. A filled candle and the alert both require a close.")
-bool breaks = input.bool(true, "Include strong range breaks", display=display.none,
-     tooltip="Light shades show turns back inside a level. Deep shades show strong closes beyond it. Turn this off to keep only turns and silence break alerts.")
-// Teal means price recovered or broke upward. Rose means the reverse.
-// The shade identifies the event. Neither shade measures confidence.
-color highInk = input.color(#FF81A0, "High rejected", inline="turn")
-color lowInk = input.color(#50E0B6, "Low reclaimed", inline="turn")
-color upInk = input.color(#007961, "Break up", inline="break")
-color downInk = input.color(#B91D49, "Break down", inline="break")
+string view = input.string("Turns", "Show", options=["Turns", "Pressure", "All events"], display=display.none,
+     tooltip="Turns marks a fresh ten-bar extreme after a three-ATR move. Price must retrace one prior ATR on that candle or the next. The next candle must also close through the opposite end of the first. Dots appear on the decision candle. Pressure and All events restore the earlier candle displays.")
+bool turns = view == "Turns"
+bool pressure = view == "Pressure"
+bool archive = view == "All events"
+bool live = input.bool(false, "Preview the open candle", display=display.none,
+     tooltip="A faint dot or a hollow candle is provisional and may vanish. Alerts wait for the close.")
+color peakInk = input.color(#EB5478, "High / low dots", inline="turns", active=turns)
+color troughInk = input.color(#12BF99, "", inline="turns", active=turns)
+string market = input.string("Auto", "Market", options=["Auto", "Stock Swing", "Crypto"], display=display.none, active=not turns,
+     tooltip="Turns scales to the chart's own true range on every feed. This setting applies only to the two older candle displays. Auto recognizes stocks, funds, indices and depositary receipts.")
+color hotInk = input.color(#FF81A0, "Pressure starts", inline="pair", active=pressure)
+color coolInk = input.color(#50E0B6, "Ranges settle", inline="pair", active=pressure)
+const string PRIOR = "All events"
+bool breaks = input.bool(true, "Include strong range breaks", group=PRIOR, active=archive, display=display.none,
+     tooltip="In All events, light shades mark turns and deep shades mark strong range breaks. Turn this off to keep only turns and silence break alerts.")
+color highInk = input.color(#FF81A0, "High rejected", inline="turn", group=PRIOR, active=archive)
+color lowInk = input.color(#50E0B6, "Low reclaimed", inline="turn", group=PRIOR, active=archive)
+color upInk = input.color(#007961, "Break up", inline="break", group=PRIOR, active=archive and breaks)
+color downInk = input.color(#B91D49, "Break down", inline="break", group=PRIOR, active=archive and breaks)
+
+// Scale both legs to conditions known before the extreme. A new top needs
+// its own preceding upswing. Do not reuse lows from before the last top.
+float ceiling = ta.highest(high[1], 10)
+float floorPrice = ta.lowest(low[1], 10)
+float priorAtr = ta.atr(14)[1]
+var int lastPeak = na
+var int lastTrough = na
+float baseLow = floorPrice
+float baseHigh = ceiling
+if turns and not na(lastPeak) and bar_index - lastPeak <= 10
+    baseLow := close[1]
+    for j = 1 to 10
+        if bar_index - j >= lastPeak
+            baseLow := math.min(baseLow, bar_index - j == lastPeak ? close[j] : low[j])
+if turns and not na(lastTrough) and bar_index - lastTrough <= 10
+    baseHigh := close[1]
+    for j = 1 to 10
+        if bar_index - j >= lastTrough
+            baseHigh := math.max(baseHigh, bar_index - j == lastTrough ? close[j] : high[j])
+
+// The wick, its scale and its time travel together. A higher high or lower
+// low cancels that side's old candidate, even if the new move is too small.
+var float peakPrice = na
+var float troughPrice = na
+var float peakRange = na
+var float troughRange = na
+var int peakBar = na
+var int troughBar = na
+if turns and priorAtr > 0
+    if not na(peakBar) and (bar_index - peakBar > 1 or high > peakPrice)
+        peakBar := na
+    if not na(troughBar) and (bar_index - troughBar > 1 or low < troughPrice)
+        troughBar := na
+    if high > ceiling and high - baseLow >= 3.0 * priorAtr
+        peakPrice := high
+        peakRange := priorAtr
+        peakBar := bar_index
+    if low < floorPrice and baseHigh - low >= 3.0 * priorAtr
+        troughPrice := low
+        troughRange := priorAtr
+        troughBar := bar_index
+
+// One more candle gets a chance only if it closes through the opposite
+// end of the extreme candle. Never paint a mark back on the first bar.
+bool rejected = turns and not na(peakBar) and peakPrice - close >= peakRange and (peakBar == bar_index or close < low[1])
+bool reclaimed = turns and not na(troughBar) and close - troughPrice >= troughRange and (troughBar == bar_index or close > high[1])
+// Never guess which side won when both qualify on the same bar.
+int swingEvent = rejected == reclaimed ? 0 : rejected ? -1 : 1
+float wick = swingEvent == -1 ? peakPrice : swingEvent == 1 ? troughPrice : na
+int lag = swingEvent == -1 ? bar_index - peakBar : swingEvent == 1 ? bar_index - troughBar : na
+if barstate.isconfirmed and (rejected or reclaimed)
+    if swingEvent == -1
+        lastPeak := bar_index
+    if swingEvent == 1
+        lastTrough := bar_index
+    peakBar := na
+    troughBar := na
 
 // Prior bars only. A gap counts as movement. No volume or higher-timeframe data required.
 bool equityFeed = syminfo.type == "stock" or syminfo.type == "fund" or syminfo.type == "index" or syminfo.type == "dr"
 bool stock = market == "Stock Swing" or (market == "Auto" and equityFeed)
+
+// A gap carries risk too. Compare the latest five units with a separate
+// fifty-unit baseline. Both are means of true range divided by prior close.
+// A unit on small crypto charts spans about four hours, capped at 80 bars.
+int seconds = timeframe.isticks ? 0 : timeframe.in_seconds()
+int step = stock or seconds <= 0 ? 1 : math.max(1, math.min(80, math.ceil(14400.0 / seconds)))
+int recent = 5 * step
+float priorPrice = math.abs(nz(close[1], close))
+float width = priorPrice > 0 ? ta.tr(true) / priorPrice : na
+float recentMean = ta.sma(width, recent)
+float baseline = ta.sma(width, 50 * step)
+float normal = baseline[recent]
+float reference = ta.sma(close, 20 * step)
+bool enough = bar_index >= 55 * step - 1 and normal > 0
+float ratio = enough ? recentMean / normal : na
+
+// A single open review. Only a close can change the state. Even a lower
+// low cannot fire a second warning before ranges return to normal.
+var bool stressed = false
+var float firstLow = na
+var int opened = na
+bool warning = pressure and enough and not stressed and close < reference and ratio >= 1.5
+bool settled = pressure and enough and stressed and ratio <= 1.0
+int decision = warning ? -3 : settled ? 3 : 0
+if barstate.isconfirmed
+    if warning
+        stressed := true
+        firstLow := low
+        opened := bar_index
+    else if settled
+        stressed := false
+
+// Earlier per-event logic, isolated from Pressure alerts and marks.
 int swingBars = stock ? 5 : 10
 float upper = ta.highest(high[1], swingBars)
 float lower = ta.lowest(low[1], swingBars)
-float ceiling = ta.highest(high[1], 10)
-float floorPrice = ta.lowest(low[1], 10)
 float tr = ta.tr(true)
 float average = ta.sma(tr[1], 10)
 float typical = ta.median(tr[1], 10)
@@ -62,20 +159,25 @@ var int lastDown = na
 fresh(int previous) =>
     na(previous) or bar_index - previous > 5
 
-int event = switch
+int earlierEvent = switch
     (oneHigh or twoHigh) and fresh(lastHigh) => -1
     (oneLow or twoLow) and fresh(lastLow) => 1
     brokeUp and fresh(lastUp) => 2
     brokeDown and fresh(lastDown) => -2
     => 0
+int event = turns ? swingEvent : pressure ? decision : earlierEvent
 int confirmed = barstate.isconfirmed ? event : 0
-bool top = confirmed == -1
-bool bottom = confirmed == 1
+bool onset = confirmed == -3
+bool reset = confirmed == 3
+bool peak = turns and confirmed == -1
+bool trough = turns and confirmed == 1
+bool top = archive and confirmed == -1
+bool bottom = archive and confirmed == 1
 bool surge = confirmed == 2
 bool slide = confirmed == -2
 bool paired = (top and twoHigh) or (bottom and twoLow)
-float extreme = top ? (paired ? high[1] : high) : bottom ? (paired ? low[1] : low) : na
-float level = top or bottom ? extreme : surge ? ceiling : slide ? floorPrice : na
+float extreme = peak or trough ? wick : top ? (paired ? high[1] : high) : bottom ? (paired ? low[1] : low) : na
+float level = onset or reset ? firstLow : peak or trough or top or bottom ? extreme : surge ? ceiling : slide ? floorPrice : na
 
 // Optional follow-through alerts. A new closing extreme cancels the watch.
 // A two-bar turn already has follow-through on its own confirmation candle.
@@ -83,8 +185,8 @@ var float topLevel = na
 var float bottomLevel = na
 var float triggerDown = na
 var float triggerUp = na
-bool downThrough = barstate.isconfirmed and ((top and paired) or (not na(triggerDown) and close < triggerDown))
-bool upThrough = barstate.isconfirmed and ((bottom and paired) or (not na(triggerUp) and close > triggerUp))
+bool downThrough = archive and barstate.isconfirmed and ((top and paired) or (not na(triggerDown) and close < triggerDown))
+bool upThrough = archive and barstate.isconfirmed and ((bottom and paired) or (not na(triggerUp) and close > triggerUp))
 if barstate.isconfirmed
     if downThrough or close > topLevel or bar_index - lastHigh >= 3
         triggerDown := na
@@ -110,8 +212,15 @@ if barstate.isconfirmed
 // The native tint also works if the user has moved the study behind the symbol.
 // Cover the native body with the chart background while a preview is open.
 bool forming = live and not barstate.isconfirmed and event != 0
-bool marked = confirmed != 0 or forming
+bool showTurn = turns and (confirmed != 0 or forming)
+// A little space outside the wick keeps dots clear of the candle. The
+// exact price is in the Data Window. No drawing is moved back in time.
+plot(showTurn and event == -1 ? wick + 0.2 * peakRange : na, "Swing high", forming ? color.new(peakInk, 60) : peakInk, 3, plot.style_circles, display=display.pane)
+plot(showTurn and event == 1 ? wick - 0.2 * troughRange : na, "Swing low", forming ? color.new(troughInk, 60) : troughInk, 3, plot.style_circles, display=display.pane)
+bool marked = not turns and (confirmed != 0 or forming)
 color ink = switch event
+    -3 => hotInk
+    3 => coolInk
     -1 => highInk
     1 => lowInk
     2 => upInk
@@ -123,17 +232,27 @@ barcolor(marked ? body : na, title="Candle tint")
 plotcandle(marked ? open : na, marked ? high : na, marked ? low : na, marked ? close : na,
      title="Crayon", color=body, wickcolor=rim, bordercolor=rim, display=display.pane)
 
-// The built-in Data Window is optional. No tags, floating shapes or price lines.
+// The built-in Data Window is optional. No text on the chart.
 plot(confirmed, "Closed event", display=display.data_window, precision=0)
 plot(forming ? event : na, "Developing event", display=display.data_window, precision=0)
 plot(level, "Event level", display=display.data_window)
 plot(extreme, "Failed extreme", display=display.data_window)
-plot(paired ? 1 : 0, "Two-bar turn", display=display.data_window, precision=0)
+plot(peak or trough ? lag : na, "Bars since wick", display=display.data_window, precision=0)
+plot(archive ? (paired ? 1 : 0) : na, "Two-bar turn", display=display.data_window, precision=0)
 plot(downThrough ? -1 : upThrough ? 1 : na, "Follow-through", display=display.data_window, precision=0)
-plot(ready ? upper : na, "Prior swing high", display=display.data_window)
-plot(ready ? lower : na, "Prior swing low", display=display.data_window)
-plot(ready ? unit : na, "Typical range", display=display.data_window)
+plot(archive and ready ? upper : na, "Prior swing high", display=display.data_window)
+plot(archive and ready ? lower : na, "Prior swing low", display=display.data_window)
+plot(archive and ready ? unit : na, "Typical range", display=display.data_window)
 
+plot(pressure and (stressed or reset) ? firstLow : na, "First low", display=display.data_window)
+plot(pressure and (stressed or reset) ? bar_index - opened : na, "Bars since pressure", display=display.data_window, precision=0)
+plot(pressure and enough ? (stressed ? 1 : 0) : na, "Pressure active", display=display.data_window, precision=0)
+plot(pressure ? (barstate.isconfirmed ? ratio : ratio[1]) : na, "Range multiple", display=display.data_window, precision=2)
+
+alertcondition(peak, "Swing high rejected", 'Crayon · {{ticker}} {{interval}} · Rejected high {{plot("Event level")}} · Bars since wick {{plot("Bars since wick")}} · Close {{close}}')
+alertcondition(trough, "Swing low reclaimed", 'Crayon · {{ticker}} {{interval}} · Reclaimed low {{plot("Event level")}} · Bars since wick {{plot("Bars since wick")}} · Close {{close}}')
+alertcondition(onset, "Pressure started", 'Crayon · {{ticker}} {{interval}} · Wider swings below the mean. Check risk. First low {{plot("First low")}} · Close {{close}}')
+alertcondition(reset, "Ranges settled", 'Crayon · {{ticker}} {{interval}} · Ranges back to normal. Review ended at {{close}} · First low {{plot("First low")}}')
 alertcondition(top, "Failed rally", 'Crayon · {{ticker}} {{interval}} · High rejected at {{plot("Event level")}}, close {{close}}')
 alertcondition(bottom, "Failed selloff", 'Crayon · {{ticker}} {{interval}} · Low reclaimed at {{plot("Event level")}}, close {{close}}')
 alertcondition(surge, "Break up", 'Crayon · {{ticker}} {{interval}} · Closed above {{plot("Event level")}} at {{close}}')
@@ -141,6 +260,12 @@ alertcondition(slide, "Break down", 'Crayon · {{ticker}} {{interval}} · Closed
 alertcondition(downThrough, "Downside follow-through", "Crayon · {{ticker}} {{interval}} · Closed under the rejection candle at {{close}}")
 alertcondition(upThrough, "Upside follow-through", "Crayon · {{ticker}} {{interval}} · Closed above the reclaim candle at {{close}}")
 
-if confirmed != 0
+if peak or trough
+    string side = peak ? "Rejected high " : "Reclaimed low "
+    alert("Crayon · " + syminfo.ticker + " " + timeframe.period + " · " + side + str.tostring(wick, format.mintick) + " · Bars since wick " + str.tostring(lag) + " · Close " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)
+else if onset or reset
+    string action = onset ? "Pressure started. Check risk" : "Ranges settled. Review ended"
+    alert("Crayon · " + syminfo.ticker + " " + timeframe.period + " · " + action + " · " + str.tostring(ratio, "#.##") + "x normal · First low " + str.tostring(firstLow, format.mintick) + " · Close " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)
+else if confirmed != 0
     string description = top ? "High rejected" : bottom ? "Low reclaimed" : surge ? "Break up" : "Break down"
     alert("Crayon · " + syminfo.ticker + " " + timeframe.period + " · " + description + " at " + str.tostring(level, format.mintick) + " · Close " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)

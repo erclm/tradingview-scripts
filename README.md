@@ -1,85 +1,68 @@
 # Cold Ribbon and Crayon
 
-[**Cold Ribbon Auto**](https://www.tradingview.com/script/GgZ63j90-Cold-Ribbon-Auto-EMA-and-Hull-Trend-Regimes/) shows the market’s direction in one band. [**Crayon Auto**](https://www.tradingview.com/script/hmv2KitZ-Crayon-Auto-Candle-Rejections-and-Confirmed-Swings/) colors candles where price crossed a level and either lost it or closed strongly beyond it.
+[**Cold Ribbon Auto**](https://www.tradingview.com/script/GgZ63j90-Cold-Ribbon-Auto-EMA-and-Hull-Trend-Regimes/) shows the trend on the chart you are looking at. [**Crayon Auto**](https://www.tradingview.com/script/hmv2KitZ-Crayon-Auto-Candle-Rejections-and-Confirmed-Swings/) puts one small dot at a rejected high or a reclaimed low. Both work over the price chart. Candle colors stay yours.
 
 ## Quick start
 
-Add both open-source studies to Favorites on TradingView, then choose them under **Indicators → Favorites** on any layout. Use standard candles and leave **Market** on **Auto**. To edit a copy, paste [cold-ribbon.pine](cold-ribbon.pine) and [crayon.pine](crayon.pine) into separate [Pine Editor](https://www.tradingview.com/support/solutions/43000763320-how-to-work-with-pine-editor/) indicators.
+Favorite both open-source scripts on TradingView and add them from **Indicators → Favorites** on any layout. Use standard candles and leave **Market** on **Auto**. For a personal copy, paste [cold-ribbon.pine](cold-ribbon.pine) and [crayon.pine](crayon.pine) into separate [Pine Editor](https://www.tradingview.com/support/solutions/43000763320-how-to-work-with-pine-editor/) indicators.
 
-- **Stocks** · Try the weekly band for context and daily candles for individual events. Use the actual equity or fund listing.
-- **Crypto** · Start on 1h or 4h. Daily gives a wider view. The same percentage of colored candles on 15m produces roughly four times as many interruptions as 1h.
-- **Older layouts** · Yellow, blue, orange and violet were used in earlier releases. The current default palette is **Teal / Rose**. Check for [Update available](https://www.tradingview.com/support/solutions/43000746752-how-to-apply-an-older-version-of-an-indicator-to-the-chart/) or add the current version. The latest release notes supersede older descriptions.
+If an older layout still colors the candles, [update the study](https://www.tradingview.com/support/solutions/43000746752-how-to-apply-an-older-version-of-an-indicator-to-the-chart/) and check **Regime mode → Structure** and **Show → Turns**. Each chart uses its own interval. A 15-minute downswing can sit inside a weekly uptrend.
 
 ## Read the colors
 
-**Teal marks upward price action. Rose marks downward price action.** The shade tells you what happened at a level.
+| What you see | What happened |
+| --- | --- |
+| **Teal** or **rose** ribbon | The established direction is up or down. |
+| **Full** fill | The swing, moving averages and price agree. Price has held clear on two closes. |
+| **Faded** fill | The trend is still intact, but a retest or weaker alignment has taken away the full color. |
+| **Outline only** | The faster swing has reversed. The old direction is under challenge. |
+| **Gray** | Price crossed an established range repeatedly. Its boundaries are in the Data Window. |
+| **Rose dot above** | A rally reached a fresh high and reversed. A higher high invalidates that rejection. |
+| **Mint dot below** | A decline reached a fresh low and bounced. A lower low invalidates that recovery. |
 
-| Candle | Teal | Rose |
-| --- | --- | --- |
-| **Light** · turn | Broke below a recent low and came back above it | Broke above a recent high and fell back below it |
-| **Deep** · break | Closed strongly above the previous ten highs | Closed strongly below the previous ten lows |
+A rose dot over a strong teal band marks a local setback. A hollow teal band means the faster swing has already broken down. A rose band means the wider direction has changed too. These events can occur separately or on the same close. A strong move can skip the outline entirely.
 
-**Hollow** means the candle is still forming. Its outline can change or disappear. **Filled** means it closed with the event intact. Ordinary candles keep their chart colors. Turn off **Preview the open candle** for closed events only, or **Include strong range breaks** for turns only.
+**What the evidence supports** · The ribbon distinguishes a routine fade from a structural challenge. Dots identify levels to watch. [The replay and after-cost comparisons](DECISIONS.md) found no consistent profit from trading every color change, every dot or its inverse.
 
-**Cold Ribbon** gives the wider direction. A stronger tint means the trend measures agree. Faint gray means chop. Denser gray means price crossed a defined range and returned. The moving edges track price. The range boundaries stay fixed and appear in the Data Window. In **Steady** mode the tint waits for a close.
+## Timing
 
-**Example** · A light rose candle over a teal ribbon means a rally failed at a high while the wider trend was still up. Watch that high. If price takes it out, the rejection failed. A deep rose candle means price has already broken down through the recent floor.
+**Cold Ribbon** compares the close with the preceding trailing level. A confirmed range break can also set the swing. Structure can change direction on that same close. When a marginal break has yet to qualify, the fill disappears immediately. Choose **Swing** to follow every faster reversal. The edges move while the candle is open. Structure changes color on a close.
 
-The shades describe the last move. They do not rank confidence. [Testing both trade directions](INVERSE.md) found no reliable profit from trading every turn or flipping every turn. [Timing and level checks](EVIDENCE.md) show how much of the move had often passed by confirmation.
-
-## Crayon
+**Crayon** confirms on the extreme candle or the next candle. It never puts a later decision on an earlier bar. The dot sits slightly beyond the wick price on the decision bar. **Event level** and **Bars since wick** in the Data Window show the exact level and delay. **Preview the open candle** adds a faint provisional dot that can disappear. It starts off. [Open candles can change](https://www.tradingview.com/pine-script-docs/concepts/repainting/).
 
 <details>
-<summary>How a candle qualifies</summary>
+<summary>How a band changes</summary>
 
-Crayon needs ten earlier bars with meaningful movement. It ignores volume and works on indices. The displayed level is available under **Event level** in the Data Window.
+The swing trails closing price by three 14-bar average true ranges (ATR). A close beyond the previous trail turns the swing. A touch holds it. The trail ratchets in its current direction. After warmup, Structure takes that direction when any one of these tests passes.
 
-| Auto feed | Recent extreme | Typical range |
-| --- | --- | --- |
-| Stock, fund, index or depositary receipt | Previous 5 highs or lows | Mean of the prior 10 true ranges |
-| Crypto or other feed | Previous 10 highs or lows | Median of the prior 10 true ranges |
+1. The close, fast EMA and slow EMA are in order from highest to lowest for up, or lowest to highest for down.
+2. The close is at least one previous ATR beyond the slow EMA in the swing direction.
+3. The move from the previous close covers at least three previous ATRs in the swing direction.
 
-A high rejection trades above the recent high, closes back below that level, finishes in the bottom third and travels at least one typical range from the new high to the close. Other than on stock-profile feeds, a wick spanning at least half the candle can substitute for the distance test if the candle spans at least half a typical range. Reclaimed lows reverse these tests.
+The prior range keeps a shock from raising its own threshold. Before the slow average warms up, direction follows the swing. EMA lengths default to 12 and 25. The visible edges blend EMA and Hull smoothing. On stocks, funds, indices and depositary receipts the edge speed increases when price takes a more direct path. Crypto uses fixed base lengths. The raw EMAs govern the order and distance tests.
 
-If the first candle failed to qualify, the next candle has one chance. It must leave the extreme intact, close through the other end of the first candle and back through the original level, finish in the opposite third and be at least one typical range from the extreme. Only this second candle gets color. **Two-bar turn** in the Data Window identifies these cases.
-
-A break requires a true range including gaps of at least 1.5 times typical, a close outside the previous ten bars and a finish in the outer third in that direction. A turn takes priority. Each event type then sits out five bars independently.
-
-Set **Market** manually if the feed is classified differently from what you intend. Auto reads the feed type. A crypto perpetual named after a stock can therefore behave differently from the share listing.
+A candidate range needs 25 previous closes spanning at least three prior ATRs. Price must alternate between the outer quarters at least three times counting the first visit. The bounds then freeze. A later traverse must reach the other outer quarter before gray appears. A close outside ends gray immediately. Without another traverse within 25 bars the range expires. A simple pullback cannot start gray.
 
 </details>
 
-## Cold Ribbon
-
 <details>
-<summary>Band, chop and range calculations</summary>
+<summary>How a dot qualifies</summary>
 
-Both edges use 12 and 25 bars by default. Each blends an exponential average with Hull smoothing. The Stock Swing profile in Steady mode measures the absolute net change over the fast length divided by the sum of the absolute changes. When travel is direct, both edges respond faster. The speed factor ranges from 1 to 3. The smoothing weight is twice the factor divided by length plus factor, capped at 1.
+A high must exceed all ten previous highs after a rise of at least three prior ATRs from a low in that window. Price must close at least one prior ATR below the high on that candle or the next. On the next candle the close must also break below the first candle’s low. Reverse these tests for a low.
 
-Stock direction starts with nonzero 13-bar movement after ATR warms up. A three-ATR threshold trails closes, only moving in the current direction until a close crosses it. An opposing close changes the bias. EMA order, slope and spread determine the tint. Two low-efficiency closes with weak confirmation or narrow spread fade the band to gray. Two clear closes or a direction flip restore direction.
-
-Crypto keeps fixed EMA lengths. Direction requires EMA order, slope and separation to agree for two closes. A slope pause can keep the state, but crossing the averages or contracting below 60% of the minimum spread clears it. **Classic** restores the fixed-speed display and the original single-close test.
-
-| Auto confirmation | Minimum spread in ATR | Closes |
-| --- | ---: | ---: |
-| Crypto through 15m | 0.22 | 2 |
-| Crypto over 15m through 1h | 0.20 | 2 |
-| Crypto over 1h | 0.18 | 2 |
-| Stock Swing below weekly | 0.20 | 2 |
-| Stock Swing weekly and above | 0.18 | 1 |
-
-In Steady mode the denser gray range takes precedence. The previous 25 closes must span at least three prior ATRs and visit one outer quarter, the other, then the first again. The current close must stay inside. The bounds freeze until a close escapes or 25 bars pass. Used visits cannot start another range. Faint gray has no defined boundaries.
+The ATR is fixed before the extreme. A newer extreme replaces the old candidate and has to qualify independently. A repeat needs a new leg after the previous same-side signal, starting no earlier than its close. A collision cancels both sides. The same rules apply on stock and crypto charts. A dot can miss a turn, and several lows can fail in a falling market.
 
 </details>
 
 ## Optional alerts
 
-Choose **Any alert() function call** for the four Crayon events or for Cold Ribbon starts in either direction. Each script sends at most one combined alert per closed candle. Named conditions provide individual events.
+- **Trend challenged** fires at the start of an outline. **Bull Regime Started** and **Bear Regime Started** track the direction. **Range established** announces gray. The named local conditions use the chart interval.
+- **Swing high rejected** and **Swing low reclaimed** include the level and lag. Previews never alert.
+- **Any alert() function call** combines the two directions for each script separately. On Cold Ribbon the optional **Daily filter for starts** limits combined intraday starts to the first match with each previous completed daily EMA phase. It defaults to Off and leaves the band and named conditions unchanged.
 
-- **Crayon** offers failed rallies, failed selloffs, breaks and follow-through. For a one-bar turn, follow-through has three closes to cross the other end of the candle. A close beyond the failed extreme cancels the watch. Two-bar turns already have follow-through at confirmation.
-- **Cold Ribbon** offers starts, impulses, retests and range escapes. Resuming the same direction after neutral bars does not repeat a Steady local start. **Daily filter for starts** defaults to Off. On qualifying intraday charts, it limits combined starts to the first entry aligned with the [previous completed daily EMA order](https://www.tradingview.com/pine-script-docs/concepts/other-timeframes-and-data/#avoiding-repainting) per daily phase. Local colors and local named alerts stay independent.
+[TradingView saves an alert snapshot](https://www.tradingview.com/pine-script-docs/concepts/alerts/). Recreate an alert to adopt new code or inputs. Neither study places orders.
 
-[TradingView alerts save a snapshot](https://www.tradingview.com/pine-script-docs/faq/alerts/). Recreate an existing alert to adopt new code or settings. Neither study places orders.
+**Earlier displays** · Cold Ribbon retains Swing, Steady and Classic. Crayon retains Pressure for volatility reviews and All events for candle turns and breaks. [Earlier settings](https://github.com/erclm/tradingview-scripts/blob/719a799d49238848681a265ae42ef4db3366f55a/README.md) and [the original inversion test](INVERSE.md) remain available.
 
 ## Other studies
 

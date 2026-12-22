@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { aggregate, candle, replay } from './pine.mjs';
+import { aggregate, candle, replay } from './legacy.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const ribbon = read('../cold-ribbon.pine');

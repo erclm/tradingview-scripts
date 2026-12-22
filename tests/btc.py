@@ -34,7 +34,8 @@ def read_archive(line):
     symbol = name.split("-", 1)[0]
     if symbol not in {"BTCUSDT", "ETHUSDT"}:
         raise ValueError(f"Unexpected symbol in manifest: {symbol}")
-    directory = f"fundingRate/{symbol}" if funding else f"klines/{symbol}/15m"
+    interval = "5m" if "-5m-" in name else "15m"
+    directory = f"fundingRate/{symbol}" if funding else f"klines/{symbol}/{interval}"
     body = download(f"{BASE}/{period}/{directory}/{name}")
     if sha256(body).hexdigest() != checksum:
         raise ValueError(f"Archive changed. Review the published checksum for {name}.")
@@ -61,9 +62,13 @@ def main():
     mode.add_argument("--audit", choices=("btc", "eth"), nargs="?", const="btc",
                       help="Fetch 2022 through November 2026 (default BTC)")
     mode.add_argument("--earlier", choices=("btc", "eth"), help="Fetch 2020 and 2021 candles and funding")
+    mode.add_argument("--five", action="store_true", help="Fetch native five-minute BTC candles for December 1–5, 2026")
     args = parser.parse_args()
     audit = bool(args.audit or args.earlier)
-    if args.earlier:
+    if args.five:
+        manifest = "btc-5m.sha256"
+        start, end = 1796083200000, 1796515200000
+    elif args.earlier:
         manifest = args.earlier + "-earlier.sha256"
         start, end = 1577836800000, 1640995200000
     elif args.audit:
@@ -77,11 +82,12 @@ def main():
     with ThreadPoolExecutor(max_workers=3) as pool:
         for is_rate, rows in pool.map(read_archive, lines):
             (funding if is_rate else candles).extend(rows)
-    if [r[0] for r in candles] != list(range(start, end, HOUR // 4)):
-        raise ValueError("Missing or duplicate 15-minute candles")
+    minutes = 5 if args.five else 15
+    if [r[0] for r in candles] != list(range(start, end, 60_000 * minutes)):
+        raise ValueError(f"Missing or duplicate {minutes}-minute candles")
     if audit and [r[0] for r in funding] != list(range(start, end, HOUR * 8)):
         raise ValueError("Review the funding schedule for gaps or changes")
-    target = (HERE / manifest).with_suffix(".json") if audit else HERE / "btc-15m.json"
+    target = (HERE / manifest).with_suffix(".json") if audit or args.five else HERE / "btc-15m.json"
     data = {"candles": candles, "funding": funding} if audit else candles
     target.write_text(json.dumps(data, separators=(",", ":")))
     print(f"Verified {len(candles):,} candles and {len(funding):,} funding records")

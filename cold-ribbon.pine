@@ -11,7 +11,7 @@ const string LOGIC = "Trend and alerts"
 const string STYLE = "Appearance"
 
 string market = input.string("Auto", "Market", options=["Auto", "Stock Swing", "Crypto"], group=CORE, display=display.none,
-     tooltip="Auto uses Stock Swing for stocks, funds, indices and depositary receipts, Crypto for crypto symbols, and balanced settings otherwise. Override for a misclassified feed. In Steady, Stock Swing adapts the speed of both edges to the directness of the price path. Crypto keeps fixed base lengths.")
+     tooltip="Auto uses Stock Swing for stocks, funds, indices and depositary receipts, Crypto for crypto symbols, and balanced settings otherwise. In every mode except Classic the stock edges respond to the directness of price movement. Crypto keeps fixed base lengths.")
 float srcInput = input.source(close, "Source", group=CORE, display=display.none)
 int fastLen = input.int(12, "Fast / slow EMA", minval=1, maxval=5000, group=CORE, inline="ema", display=display.none)
 int slowLen = input.int(25, "", minval=2, maxval=5000, group=CORE, inline="ema", display=display.none)
@@ -26,13 +26,15 @@ float swingBlend = input.float(0.60, "", minval=0, maxval=1, step=0.05, group=PR
 int manualLen = input.int(8, "Manual", minval=1, maxval=500, group=PROFILE, inline="m", active=not autoProfile, display=display.none)
 float manualBlend = input.float(0.70, "", minval=0, maxval=1, step=0.05, group=PROFILE, inline="m", active=not autoProfile, display=display.none)
 
-string mode = input.string("Steady", "Regime mode", options=["Steady", "Classic"], group=LOGIC, display=display.none,
-     tooltip="Steady highlights direction, fades during chop and uses a denser gray inside a tested range. On stocks the edges speed up on a direct move and a three-ATR trailing threshold controls direction. Classic restores the original fixed-speed band and its one-close test.")
-bool steady = mode == "Steady"
+string mode = input.string("Structure", "Regime mode", options=["Structure", "Swing", "Steady", "Classic"], group=LOGIC, display=display.none,
+     tooltip="Structure follows a swing reversal when the EMAs agree, price closes one prior ATR beyond the slow EMA, or a single close-to-close move covers three prior ATRs. A full band shows alignment. A fade shows strain. An outline shows a swing against the trend. Gray requires a confirmed range. Swing follows the trail directly. Steady and Classic restore earlier versions.")
+bool structure = mode == "Structure"
+bool swing = structure or mode == "Swing"
+bool steady = mode != "Classic"
 bool manualTrend = input.bool(false, "Override market thresholds", group=LOGIC, active=steady, display=display.none,
-     tooltip="These settings control trend confirmation and the strength of the tint. Stock direction uses the trailing threshold. Classic always uses the manual spread with one qualifying close.")
+     tooltip="These settings control EMA confirmation and the strength of the tint. Structure and Swing use separate direction rules. Classic always uses the manual spread with one qualifying close.")
 float spreadInput = input.float(0.18, "Minimum EMA spread (ATR)", minval=0.01, step=0.01, group=LOGIC, active=manualTrend or not steady, display=display.none,
-     tooltip="EMA separation divided by 14-bar ATR. Steady releases EMA confirmation below 60% of this threshold or when the EMAs meet or cross.")
+     tooltip="EMA separation divided by 14-bar ATR. Except in Classic, confirmation ends below 60% of this threshold or when the EMAs meet or cross.")
 int closesInput = input.int(2, "Consecutive closes", minval=1, maxval=10, group=LOGIC, active=steady and manualTrend, display=display.none)
 string startFilter = input.string("Off", "Daily filter for starts", options=["Off", "Crypto through 1h", "All intraday"], group=LOGIC, display=display.none,
      tooltip="Only the first entry into the direction of the previous completed daily EMAs qualifies in each daily phase. This only changes the combined alert. Named local alerts and Trend state stay unfiltered. Daily EMAs always use the daily close.")
@@ -44,8 +46,8 @@ bool custom = input.bool(false, "Use custom colors", group=STYLE, display=displa
 color customBull = input.color(#6F8F82, "Bull / bear", group=STYLE, inline="c", active=custom)
 color customBear = input.color(#D18A8A, "", group=STYLE, inline="c", active=custom)
 color rangeInk = input.color(#748392, "Range / chop", group=STYLE, inline="n", display=display.none,
-     tooltip="Dense gray means price has crossed a defined range and returned. Faint gray means direction is unclear.")
-color chopInk = input.color(#929FAA, "", group=STYLE, inline="n", display=display.none)
+     tooltip="In Structure and Swing, gray only appears after repeated traversals of a fixed range. The second color is used only by Steady during a pause.")
+color chopInk = input.color(#929FAA, "", group=STYLE, inline="n", active=mode == "Steady", display=display.none)
 int fillTransp = input.int(42, "Fill transparency", minval=0, maxval=100, group=STYLE, display=display.none)
 int edgeTransp = input.int(20, "Edge transparency", minval=0, maxval=100, group=STYLE, display=display.none)
 int edgeWidth = input.int(1, "Edge width", minval=1, maxval=4, group=STYLE, display=display.none)
@@ -116,14 +118,16 @@ if barstate.isconfirmed
     else if direction != regime or spreadAtr < minSpread * 0.60
         regime := 0
 
-// An adverse stock close can change direction before the averages cross.
+// Compare with the previous trail before ratcheting it on the closing price.
 // This is a state variable only. Never draw a trading stop on the chart.
 var int bias = 0
 var float trail = na
-if barstate.isconfirmed and adapt and atr > 0
+if barstate.isconfirmed and (adapt or swing) and atr > 0
     float room = 3.0 * atr
     if bias == 0
-        bias := srcInput > srcInput[13] ? 1 : srcInput < srcInput[13] ? -1 : 0
+        float initial = swing ? close : srcInput
+        float previous = swing ? close[13] : srcInput[13]
+        bias := initial > previous ? 1 : initial < previous ? -1 : 0
         trail := bias == 0 ? na : close - bias * room
     else if bias == 1
         if close < trail
@@ -138,9 +142,9 @@ if barstate.isconfirmed and adapt and atr > 0
         else
             trail := math.min(trail, close + room)
 
-// A range must be wide enough to identify two sides. Count a trip from one
-// outer quarter to the other and back, using only the previous 25 closes.
-// The initial bounds stay fixed until a close escapes or the range expires.
+// Three alternating visits to the outer quarters of a wide 25-close
+// interval freeze its boundaries. In Structure and Swing this is a candidate.
+// One more traverse on a later close is required before showing any gray.
 const int window = 25
 float ceiling = ta.highest(close[1], window)
 float floorLevel = ta.lowest(close[1], window)
@@ -149,17 +153,39 @@ var float zoneHigh = na
 var float zoneLow = na
 var int started = na
 var int freshFrom = 0
+var int lastQuarter = 0
+var bool inRange = false
 bool rangeUp = false
 bool rangeDown = false
 if steady and barstate.isconfirmed
     if not na(started)
-        rangeUp := close > zoneHigh
-        rangeDown := close < zoneLow
-        if rangeUp or rangeDown or bar_index - started >= window
+        bool above = close > zoneHigh
+        bool below = close < zoneLow
+        float quarter = (zoneHigh - zoneLow) * 0.25
+        bool crossed = lastQuarter == 1 ? close <= zoneLow + quarter : close >= zoneHigh - quarter
+        bool renewed = swing and crossed and not above and not below
+        bool expired = not renewed and bar_index - started >= window
+        if above or below or expired
+            rangeUp := inRange and above
+            rangeDown := inRange and below
+            // Only a confirmed range can establish a new side on exit.
+            if swing and (rangeUp or rangeDown)
+                int escaped = rangeUp ? 1 : -1
+                if bias != escaped
+                    bias := escaped
+                    trail := close - bias * 3.0 * atr
             zoneHigh := na
             zoneLow := na
             started := na
+            lastQuarter := 0
+            inRange := false
             freshFrom := bar_index
+        else if renewed
+            // A historical volatility shock cannot trap the chart in gray.
+            // Require another full traverse within each 25-bar window.
+            inRange := true
+            started := bar_index
+            lastQuarter := -lastQuarter
     else if bar_index >= window and atr[1] > 0 and width >= 3.0 * atr[1] and close >= floorLevel and close <= ceiling
         int visits = 0
         int lastSide = 0
@@ -169,18 +195,23 @@ if steady and barstate.isconfirmed
                 if side != 0 and side != lastSide
                     visits += 1
                     lastSide := side
-                    if visits == 3
-                        break
         if visits >= 3
             zoneHigh := ceiling
             zoneLow := floorLevel
             started := bar_index
+            lastQuarter := close <= floorLevel + width * 0.25 ? -1 : close >= ceiling - width * 0.25 ? 1 : lastSide
+            inRange := not swing
 
-// Two agreeing closes limit flicker between chop and a direction. A real
-// trail reversal is immediate. Returning from neutral never repeats a start.
+// Keep marginal swing reversals hollow. A decisive break of the slow EMA
+// or a one-bar move covering a whole trail can change the hue immediately.
+// Use prior ATR so a shock cannot raise its own threshold. Every path
+// requires the same Swing direction and a close outside any active range.
 bool inefficient = efficiency < 0.25 and (regime != bias or spreadAtr < 0.50)
-bool inRange = not na(started)
 var bool quiet = false
+var bool clearSide = false
+var bool muted = false
+var bool challenged = false
+var int primary = 0
 var int trend = 0
 var int priorSide = 0
 var int age = 0
@@ -188,14 +219,26 @@ bool bullFlip = false
 bool bearFlip = false
 if barstate.isconfirmed
     quiet := bias != bias[1] ? false : inefficient == inefficient[1] ? inefficient : quiet
-    trend := inRange ? 0 : adapt ? (quiet ? 0 : bias) : regime
+    if structure and not inRange and bias != 0
+        bool stacked = bias == 1 ? close > fastEma and fastEma > slowEma : close < fastEma and fastEma < slowEma
+        bool displaced = atr[1] > 0 and bias * (close - slowEma) >= atr[1]
+        bool shock = atr[1] > 0 and bias * (close - close[1]) >= 3.0 * atr[1]
+        if bar_index < slowLen - 1 or primary == 0 or stacked or displaced or shock
+            primary := bias
+    trend := inRange ? 0 : structure ? primary : swing ? bias : adapt ? (quiet ? 0 : bias) : regime
+    challenged := structure and trend != 0 and trend != bias
+    bool pressed = trend == 1 ? close <= ribbonTop : trend == -1 and close >= ribbonBottom
+    // Fade immediately. A single close outside the band during a retest
+    // should not flash a bright color between two soft candles.
+    clearSide := swing and trend != 0 and not challenged and regime == trend and not pressed
+    muted := swing and trend != 0 and not challenged and not (clearSide and clearSide[1] and trend == trend[1])
     bullFlip := trend == 1 and (steady ? priorSide != 1 : nz(trend[1]) != 1)
     bearFlip := trend == -1 and (steady ? priorSide != -1 : nz(trend[1]) != -1)
     if trend != 0
         priorSide := trend
     age := trend == 0 ? 0 : trend == trend[1] ? age + 1 : 1
-bool bull = barstate.isconfirmed and trend == 1 and candidate == 1
-bool bear = barstate.isconfirmed and trend == -1 and candidate == -1
+bool bull = barstate.isconfirmed and not challenged and trend == 1 and candidate == 1
+bool bear = barstate.isconfirmed and not challenged and trend == -1 and candidate == -1
 bool bullImpulse = bull and expanding and close > ribbonTop and close[1] <= ribbonTop[1]
 bool bearImpulse = bear and expanding and close < ribbonBottom and close[1] >= ribbonBottom[1]
 
@@ -236,14 +279,15 @@ bool startBear = useDaily ? alignedBear : bearFlip
 
 color bullColor = custom ? customBull : bullPreset
 color bearColor = custom ? customBear : bearPreset
-// The edges track the live price. Steady colors use only completed bars.
+// The edges track live price. Only Classic changes the tint intrabar.
 int lastCandidate = barstate.isconfirmed ? candidate : nz(candidate[1])
 float lastSpread = barstate.isconfirmed ? spreadAtr : spreadAtr[1]
 color classicInk = fastEma >= slowEma ? bullColor : bearColor
-color tint = not steady ? classicInk : inRange ? rangeInk : trend == 0 ? chopInk : trend > 0 ? bullColor : bearColor
-float opacity = not steady ? 1.0 : inRange ? 0.86 : trend == 0 ? 0.28 : regime != trend ? 0.58 : lastCandidate != trend ? 0.76 : 1.0
-color edge = color.new(tint, 100 - (100 - edgeTransp) * opacity)
-color inside = color.new(tint, 100 - (100 - fillTransp) * opacity)
+color tint = not steady ? classicInk : inRange ? rangeInk : trend == 0 ? (swing ? na : chopInk) : trend > 0 ? bullColor : bearColor
+float opacity = not steady ? 1.0 : inRange ? 0.86 : swing ? (muted ? 0.56 : 1.0) : trend == 0 ? 0.28 : regime != trend ? 0.58 : lastCandidate != trend ? 0.76 : 1.0
+bool warming = swing and trend == 0 and not inRange
+color edge = warming ? na : color.new(tint, 100 - (100 - edgeTransp) * opacity)
+color inside = warming or challenged ? na : color.new(tint, 100 - (100 - fillTransp) * opacity)
 topPlot = plot(ribbonTop, "Ribbon Top", edge, edgeWidth, display=display.pane + display.data_window)
 bottomPlot = plot(ribbonBottom, "Ribbon Bottom", edge, edgeWidth, display=display.pane + display.data_window)
 fill(topPlot, bottomPlot, inside, title="Ribbon Fill")
@@ -251,9 +295,14 @@ fill(topPlot, bottomPlot, inside, title="Ribbon Fill")
 // Optional values in the built-in Data Window. No price-scale annotations.
 plot(trend, "Trend state", display=display.data_window, precision=0)
 plot(inRange ? 1 : 0, "In range", display=display.data_window, precision=0)
-plot(zoneHigh, "Range ceiling", display=display.data_window)
-plot(zoneLow, "Range floor", display=display.data_window)
-plot(adapt ? bias : na, "Stock direction", display=display.data_window, precision=0)
+plot(inRange ? zoneHigh : na, "Range ceiling", display=display.data_window)
+plot(inRange ? zoneLow : na, "Range floor", display=display.data_window)
+plot(adapt and not structure ? bias : na, "Stock direction", display=display.data_window, precision=0)
+plot(structure and not inRange ? bias : na, "Swing direction", display=display.data_window, precision=0)
+plot(structure and not inRange ? trail : na, "Swing threshold", display=display.data_window)
+plot(mode == "Swing" and not inRange ? trail : na, "Reversal threshold", display=display.data_window)
+plot(structure and trend != 0 ? (challenged ? 1 : 0) : na, "Trend challenged", display=display.data_window, precision=0)
+plot(swing and trend != 0 and not challenged ? (muted ? 1 : 0) : na, "Soft tint", display=display.data_window, precision=0)
 plot(age, "Bars in trend", display=display.data_window, precision=0)
 plot(lastSpread, "EMA spread in ATR", display=display.data_window, precision=2)
 plot(minSpread, "Minimum spread in ATR", display=display.data_window, precision=2)
@@ -262,6 +311,8 @@ plot(confirmBars, "Required closes", display=display.data_window, precision=0)
 plot(useDaily ? daySide : na, "Previous daily direction", display=display.data_window, precision=0)
 plot(useDaily ? matchedSide : na, "First match in daily phase", display=display.data_window, precision=0)
 
+alertcondition(barstate.isconfirmed and challenged and not challenged[1], "Trend challenged", "Cold Ribbon · {{ticker}} {{interval}} · The swing turned against the trend at {{close}}")
+alertcondition(swing and barstate.isconfirmed and inRange and not inRange[1], "Range established", 'Cold Ribbon · {{ticker}} {{interval}} · Range confirmed between {{plot("Range floor")}} and {{plot("Range ceiling")}}')
 alertcondition(rangeUp, "Range broken upward", "Cold Ribbon · {{ticker}} {{interval}} · Closed above the established range at {{close}}")
 alertcondition(rangeDown, "Range broken downward", "Cold Ribbon · {{ticker}} {{interval}} · Closed below the established range at {{close}}")
 alertcondition(bullFlip, "Bull Regime Started", "Cold Ribbon · {{ticker}} {{interval}} · Bull regime started at {{close}}")
@@ -278,4 +329,5 @@ alertcondition(phaseEnd, "Matched daily phase ended", "Cold Ribbon · {{ticker}}
 // The two named local start conditions remain available with the daily filter on.
 if startBull or startBear
     string side = (useDaily ? "First daily-aligned " : "") + (startBull ? "Bull" : "Bear")
-    alert("Cold Ribbon · " + syminfo.ticker + " " + timeframe.period + " · " + side + " regime started at " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)
+    string threshold = structure ? " · Faster swing threshold " + str.tostring(trail, format.mintick) : swing ? " · Current reversal level on close " + (startBull ? "below " : "above ") + str.tostring(trail, format.mintick) : ""
+    alert("Cold Ribbon · " + syminfo.ticker + " " + timeframe.period + " · " + side + " regime started at " + str.tostring(close, format.mintick) + threshold, alert.freq_once_per_bar_close)
