@@ -1,14 +1,20 @@
-# Cold Ribbon and Crayon
+# Cold Ribbon and BTC Turns
+
+For Bitcoin, pair [**Cold Ribbon**](cold-ribbon.pine) with [**BTC Turns**](btc-turns.pine). The ribbon shows the trend. A small rose dot above price marks a rejected high. A mint dot below marks a reclaimed low. Use standard candles on a chart with BTC or XBT as the base currency. Other symbols stay blank.
+
+Paste [btc-turns.pine](btc-turns.pine) into a new TradingView indicator, save it and add it to the chart. Use just one dot indicator. BTC Turns confirms on the extreme candle's close or the next close. It has no live preview. The [Bitcoin replay](BTC-TURNS.md) compares noise, timing, missed turns and returns after costs on 5m and 1D. The five-minute version is selective. The daily results are mixed.
+
+## Published Auto indicators
 
 [**Cold Ribbon Auto**](https://www.tradingview.com/script/GgZ63j90-Cold-Ribbon-Auto-EMA-and-Hull-Trend-Regimes/) shows the trend on the chart you are looking at. [**Crayon Auto**](https://www.tradingview.com/script/hmv2KitZ-Crayon-Auto-Candle-Rejections-and-Confirmed-Swings/) puts one small dot at a rejected high or a reclaimed low. Both work over the price chart. Candle colors stay yours.
 
-## Quick start
+### Quick start for the Auto pair
 
 Favorite both open-source scripts on TradingView and add them from **Indicators → Favorites** on any layout. Use standard candles and leave **Market** on **Auto**. For a personal copy, paste [cold-ribbon.pine](cold-ribbon.pine) and [crayon.pine](crayon.pine) into separate [Pine Editor](https://www.tradingview.com/support/solutions/43000763320-how-to-work-with-pine-editor/) indicators.
 
 If an older layout still colors the candles, [update the study](https://www.tradingview.com/support/solutions/43000746752-how-to-apply-an-older-version-of-an-indicator-to-the-chart/) and check **Regime mode → Structure** and **Show → Turns**. Each chart uses its own interval. A 15-minute downswing can sit inside a weekly uptrend.
 
-## Read the colors
+### Read the colors
 
 | What you see | What happened |
 | --- | --- |
@@ -24,7 +30,7 @@ A rose dot over a strong teal band marks a local setback. A hollow teal band mea
 
 **What the evidence supports** · The ribbon distinguishes a routine fade from a structural challenge. Dots identify levels to watch. [The replay and after-cost comparisons](DECISIONS.md) found no consistent profit from trading every color change, every dot or its inverse.
 
-## Timing
+### Timing
 
 **Cold Ribbon** compares the close with the preceding trailing level. A confirmed range break can also set the swing. Structure can change direction on that same close. When a marginal break has yet to qualify, the fill disappears immediately. Choose **Swing** to follow every faster reversal. The edges move while the candle is open. Structure changes color on a close.
 
@@ -54,7 +60,7 @@ The ATR is fixed before the extreme. A newer extreme replaces the old candidate 
 
 </details>
 
-## Optional alerts
+### Optional alerts for the Auto pair
 
 - **Trend challenged** fires at the start of an outline. **Bull Regime Started** and **Bear Regime Started** track the direction. **Range established** announces gray. The named local conditions use the chart interval.
 - **Swing high rejected** and **Swing low reclaimed** include the level and lag. Previews never alert.
@@ -71,4 +77,4 @@ The ATR is fixed before the extreme. A newer extreme replaces the old candidate 
 
 ## Credits
 
-Cold Ribbon is an original implementation inspired by Hull Suite by InSilico (Hull-style smoothing) and Trader XO Macro Trend Scanner by btc_charlie (EMA regime logic). Both files use Pine Script v6 and the Mozilla Public License 2.0.
+Cold Ribbon is an original implementation inspired by Hull Suite by InSilico (Hull-style smoothing) and Trader XO Macro Trend Scanner by btc_charlie (EMA regime logic). Cold Ribbon, Crayon and BTC Turns use Pine Script v6 and the Mozilla Public License 2.0.

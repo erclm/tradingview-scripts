@@ -6,12 +6,12 @@ export function candle([open, high, low, close, volume = 0], openTime, duration)
 }
 
 export async function replay(code, bars, inputs = {}, interval = '1D', type = 'stock', dailyBars,
-  scale = type === 'crypto' ? 10 : 100) {
+  scale = type === 'crypto' ? 10 : 100, basecurrency = '') {
   const provider = {
     configure() {},
     getMarketData: async (_, tf) => dailyBars && ['1D', 'D', '1440'].includes(tf) ? dailyBars : bars,
     getSymbolInfo: async () => ({
-      type, timezone: 'Etc/UTC', mintick: 1 / scale, minmove: 1, pricescale: scale,
+      type, basecurrency, timezone: 'Etc/UTC', mintick: 1 / scale, minmove: 1, pricescale: scale,
       session: '24x7', ticker: 'TEST', tickerid: 'TEST:TEST', prefix: 'TEST',
     }),
   };
