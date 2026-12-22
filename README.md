@@ -2,7 +2,9 @@
 
 For Bitcoin, pair [**Cold Ribbon**](cold-ribbon.pine) with [**BTC Turns**](btc-turns.pine). The ribbon shows the trend. A small rose dot above price marks a rejected high. A mint dot below marks a reclaimed low. Use standard candles on a chart with BTC or XBT as the base currency. Other symbols stay blank.
 
-Paste [btc-turns.pine](btc-turns.pine) into a new TradingView indicator, save it and add it to the chart. Use just one dot indicator. BTC Turns confirms on the extreme candle's close or the next close. It has no live preview. The [Bitcoin replay](BTC-TURNS.md) compares noise, timing, missed turns and returns after costs on 5m and 1D. The five-minute version is selective. The daily results are mixed.
+Paste [btc-turns.pine](btc-turns.pine) into a new TradingView indicator, save it and add it to the chart. Use one dot indicator at a time. The dot appears on the candle that confirmed the reaction. Open the Data Window for the tested level, decision price and UTC time. A higher high breaks a red level. A lower low breaks a green one. The dots remain visible either way.
+
+**Start with 15m for local levels or 4h for larger swings.** In the recent [Bitcoin replay](BTC-TURNS.md), 15m had fewer broken levels than 5m. Both marked the December 5 low 2.76% into the rebound. Standard daily confirmation came 13.74% up. Early daily watches are optional and off by default. Trading every dot lost money after costs on all four intervals in the recent sample.
 
 ## Published Auto indicators
 

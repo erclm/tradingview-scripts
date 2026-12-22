@@ -3,14 +3,15 @@
   "private": true,
   "scripts": {
     "test": "node --test replay.test.mjs crayon.test.mjs paired.test.mjs decision.test.mjs turns.test.mjs btc-turns.test.mjs",
-    "test:btc": "python3 btc.py && python3 btc.py --five && node --test replay.test.mjs crayon.test.mjs paired.test.mjs decision.test.mjs turns.test.mjs btc-turns.test.mjs",
-    "audit:btc-turns": "python3 btc.py --btc-turns && node btc-turns-audit.mjs",
+    "test:btc": "python3 btc.py && python3 btc.py --five && python3 btc.py --december && npm test",
+    "audit:btc-turns": "python3 btc.py --btc-turns && python3 btc.py --december && node btc-timing.mjs",
     "audit:btc": "python3 btc.py --audit && node audit.mjs",
     "audit:earlier": "python3 btc.py --earlier btc && node audit.mjs btc-earlier && python3 btc.py --earlier eth && node audit.mjs eth-earlier",
     "audit:eth": "python3 btc.py --audit eth && node audit.mjs eth-audit",
     "audit:equities": "python3 equities.py && node equities.mjs",
     "audit:turns": "python3 equities.py && python3 btc.py && python3 btc.py --five && node turns.mjs",
-    "audit:decisions": "python3 equities.py && python3 btc.py && node decision-audit.mjs"
+    "audit:decisions": "python3 equities.py && python3 btc.py && node decision-audit.mjs",
+    "audit:btc-turns-v2": "python3 btc.py --btc-turns && node btc-turns-audit.mjs"
   },
   "devDependencies": {
     "pinets": "0.13.1"

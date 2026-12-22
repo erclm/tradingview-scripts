@@ -1,8 +1,9 @@
-// Replays both actual Pine scripts. Future bars enter the scoring code only.
+// Historical comparison of Crayon and BTC Turns v2, frozen at 93e385b. Future bars enter the scoring code only.
 // Run python3 btc.py --btc-turns first. No orders, leverage or price targets.
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { candle, replay } from './pine.mjs';
+import { labels } from './btc-labels.mjs';
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8');
 const { candles: prices, funding } = JSON.parse(read('btc-turns.json'));
@@ -24,7 +25,7 @@ for (let i = 0; i < prices.length; ++i) {
 }
 const scripts = [
   { id: 'previous', alerts: 'Swing', code: read('../crayon.pine'), high: 'Swing high', low: 'Swing low', level: 'Event level', age: 'Bars since wick' },
-  { id: 'BTC Turns', alerts: 'BTC', code: read('../btc-turns.pine'), high: 'Rejected high', low: 'Reclaimed low', level: 'Tested price', age: 'Bars since extreme' },
+  { id: 'BTC Turns', alerts: 'BTC', code: read('./fixtures/btc-turns-v2.pine'), high: 'Rejected high', low: 'Reclaimed low', level: 'Tested price', age: 'Bars since extreme' },
 ];
 const periods = [
   ['design', start, Date.UTC(2024, 0, 1)],
@@ -71,29 +72,6 @@ async function marks(bars, tf, script) {
     assert.deepEqual(r.events.filter(([j]) => j >= i - base), alerts);
   }
   return out;
-}
-
-// A strict, centered price extreme with enough range on BOTH sides.
-// This label uses hindsight. It never serves as an input to either script.
-function labels(bars, n, move) {
-  const highs = new Uint8Array(bars.length), lows = new Uint8Array(bars.length);
-  for (let i = n; i + n < bars.length; ++i) {
-    const { high, low } = bars[i];
-    let top = true, bottom = true;
-    let preHigh = false, postHigh = false, preLow = false, postLow = false;
-    for (let k = 1; k <= n && (top || bottom); ++k) {
-      const a = bars[i - k], b = bars[i + k];
-      top &&= high > a.high && high > b.high;
-      bottom &&= low < a.low && low < b.low;
-      preHigh ||= a.high >= low * (1 + move);
-      postHigh ||= b.high >= low * (1 + move);
-      preLow ||= a.low <= high * (1 - move);
-      postLow ||= b.low <= high * (1 - move);
-    }
-    highs[i] = Number(top && preLow && postLow);
-    lows[i] = Number(bottom && preHigh && postHigh);
-  }
-  return { highs, lows, n };
 }
 
 const pct = x => Number((100 * x).toFixed(3));

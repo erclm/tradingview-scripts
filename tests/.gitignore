@@ -9,3 +9,6 @@ eth-audit.json
 equities-data.json
 btc-turns.json
 btc-turns-events.csv
+btc-december.json
+btc-timing-events.csv
+btc-december-examples.csv
