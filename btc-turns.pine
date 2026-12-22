@@ -1,0 +1,219 @@
+// This Pine Script code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © thelimabeanman
+
+//@version=6
+indicator("BTC Turns", shorttitle="BTC Turns", overlay=true, behind_chart=false)
+
+// All levels and thresholds are known before the test. No backdated pivots.
+bool bitcoin = syminfo.basecurrency == "BTC" or syminfo.basecurrency == "XBT"
+int seconds = timeframe.isticks ? 0 : timeframe.in_seconds()
+bool fast = timeframe.isintraday and seconds > 0
+bool swing = fast and seconds >= 10800
+bool daily = timeframe.isdaily and timeframe.multiplier == 1
+int span = fast ? math.max(8, math.ceil(28800.0 / math.max(60, seconds))) : 7
+int age = math.ceil(span / 4.0)
+int rest = fast ? math.ceil(span / 2.0) : 1
+float prior = ta.atr(14)[1]
+float ceiling = ta.highest(high[1], span)
+float floorPrice = ta.lowest(low[1], span)
+float upper = fast ? ta.highest(close[age + 1], span - age) : math.min(close[1], close[2])
+float lower = fast ? ta.lowest(close[age + 1], span - age) : math.max(close[1], close[2])
+float leg = fast ? math.max(2.0 * prior, 0.02 * close[1]) : 2.0 * prior
+float retreat = fast ? math.max(prior, 0.005 * close[1]) : 0.5 * prior
+bool ready = bitcoin and seconds > 0 and bar_index >= span and prior > 0 and close[1] > 0
+bool freshHigh = ready and high > ceiling and high - floorPrice >= leg
+bool freshLow = ready and low < floorPrice and ceiling - low >= leg
+
+// A spike can fail even when its close is still above the previous close.
+// Ordinary tests still need the old close zone or a sharp change of direction.
+float width = high - low
+bool spike = fast and width >= 4.0 * prior
+float giveBack = math.max(retreat, 2.0 * prior, width / 3.0)
+bool snapHigh = fast ? high - close >= 2.0 * prior and close < close[1] : high - close >= 1.5 * prior
+bool snapLow = fast ? close - low >= 2.0 * prior and close > close[1] : close - low >= 1.5 * prior
+bool highNow = freshHigh and high - close >= retreat and (close < upper or snapHigh or (spike and high - close >= giveBack))
+bool lowNow = freshLow and close - low >= retreat and (close > lower or snapLow or (spike and close - low >= giveBack))
+bool throughLow = close < low[1] and (not fast or close < upper[1]) and high[1] - close >= retreat[1]
+bool throughHigh = close > high[1] and (not fast or close > lower[1]) and close - low[1] >= retreat[1]
+bool highNext = freshHigh[1] and high <= high[1] and (throughLow or (spike[1] and close < close[1] and high[1] - close >= giveBack[1]))
+bool lowNext = freshLow[1] and low >= low[1] and (throughHigh or (spike[1] and close > close[1] and close - low[1] >= giveBack[1]))
+
+// When eight bars span at least a day, separate two common cases.
+// A retest reaches beyond every recent close but falls short of the old
+// wick. A large breakout can instead fail back across the wick itself.
+float highClose = ta.highest(close[1], 8)
+float lowClose = ta.lowest(close[1], 8)
+float oldHigh = ta.highest(high[3], 6)
+float oldLow = ta.lowest(low[3], 6)
+float swingHigh = ta.highest(high[1], 16)
+float swingLow = ta.lowest(low[1], 16)
+float fourHigh = ta.highest(high[1], 4)
+float fourLow = ta.lowest(low[1], 4)
+float recovery = math.max(0.5 * prior, 0.005 * close[1])
+bool testHigh = swing and ready and high > fourHigh and high <= ceiling and high > highClose and close < highClose and high - close >= retreat and high - swingLow >= leg
+bool testLow = swing and ready and low < fourLow and low >= floorPrice and low < lowClose and close > lowClose and close - low >= retreat and swingHigh - low >= leg
+bool failedUp = swing and freshHigh and ceiling == oldHigh and high - floorPrice >= 4.0 * prior and close < ceiling and high - close >= recovery
+bool failedDown = swing and freshLow and floorPrice == oldLow and ceiling - low >= 4.0 * prior and close > floorPrice and close - low >= recovery
+bool topNow = highNow or testHigh or failedUp
+bool bottomNow = lowNow or testLow or failedDown
+
+// A three-ATR leg has up to two closes to clear the entire extreme bar.
+// Never wait out an earlier rejection or shift the dot to the tested bar.
+bool ranUp = swing and freshHigh and high - floorPrice >= 3.0 * prior
+bool ranDown = swing and freshLow and ceiling - low >= 3.0 * prior
+bool topNext = highNext or (ranUp[1] and high <= high[1] and close < low[1] and high[1] - close >= retreat[1])
+bool bottomNext = lowNext or (ranDown[1] and low >= low[1] and close > high[1] and close - low[1] >= retreat[1])
+bool topLater = ranUp[2] and not (topNow[2] or topNow[1] or topNext[1]) and math.max(high, high[1]) <= high[2] and close < low[2] and high[2] - close >= retreat[2]
+bool bottomLater = ranDown[2] and not (bottomNow[2] or bottomNow[1] or bottomNext[1]) and math.min(low, low[1]) >= low[2] and close > high[2] and close - low[2] >= retreat[2]
+
+var int lastHigh = na
+var int lastLow = na
+var int lastBar = na
+var int lastSide = 0
+var float anchor = na
+var float sinceHigh = na
+var float sinceLow = na
+bool spaced = na(lastBar) or bar_index - lastBar > 1
+bool allowHigh = (na(lastHigh) or bar_index - lastHigh > rest) and (not fast or swing or lastSide != -1 or bar_index - lastBar > span)
+bool allowLow = (na(lastLow) or bar_index - lastLow > rest) and (not fast or swing or lastSide != 1 or bar_index - lastBar > span)
+
+// A lower high after a marked low (or higher low after a marked high) can
+// reject the four-hour range without clearing the entire eight-hour range.
+// Require a new swing, an actual sweep and a second close inside the range.
+bool shortChart = fast and seconds >= 300 and seconds <= 900
+int waitBars = shortChart ? math.max(1, math.ceil(1800.0 / seconds) - 1) : 1
+int halfWindow = math.max(1, int(span / 2))
+float innerHigh = ta.highest(high[1], halfWindow)
+float innerLow = ta.lowest(low[1], halfWindow)
+float pull = math.max(0.5 * prior, 0.0025 * close[1])
+float stretch = math.max(4.0 * prior, 0.02 * anchor)
+bool afterLow = lastSide == 1 and (na(sinceHigh) or high > sinceHigh) and high - anchor >= stretch
+bool afterHigh = lastSide == -1 and (na(sinceLow) or low < sinceLow) and anchor - low >= stretch
+bool fadeHigh = afterLow and high <= ceiling and high - innerHigh >= 0.5 * prior and close < innerHigh and high - close >= math.max(pull, width / 2.0)
+bool fadeLow = afterHigh and low >= floorPrice and innerLow - low >= 0.5 * prior and close > innerLow and close - low >= math.max(pull, width / 2.0)
+float recentHigh = ta.highest(high, waitBars)
+float recentLow = ta.lowest(low, waitBars)
+bool checkReturn = shortChart and not (highNow or highNext or lowNow or lowNext) and bar_index - lastBar <= span and bar_index - lastBar > waitBars
+bool lowerHigh = checkReturn and fadeHigh[waitBars] and recentHigh <= high[waitBars] and close < innerHigh[waitBars] and high[waitBars] - close >= pull[waitBars]
+bool higherLow = checkReturn and fadeLow[waitBars] and recentLow >= low[waitBars] and close > innerLow[waitBars] and close - low[waitBars] >= pull[waitBars]
+
+// One re-test may replace the cooldown. The marked price must survive
+// a full hour, then be broken on a close and retaken within another hour.
+// The new extreme must independently clear the eight-hour range.
+int hourBars = shortChart ? math.ceil(3600.0 / seconds) : 1
+var bool canRetest = false
+var int outsideBar = na
+var int testBar = na
+var float testLevel = na
+var float testAtr = na
+bool broke = lastSide == -1 ? close > anchor : close < anchor
+bool regained = lastSide == -1 ? close < anchor : close > anchor
+if shortChart and canRetest and bar_index - lastBar <= span
+    if bar_index - lastBar <= hourBars
+        if (lastSide == -1 and high > anchor) or (lastSide == 1 and low < anchor)
+            canRetest := false
+    else
+        if broke and na(outsideBar)
+            outsideBar := bar_index
+        bool newPeak = lastSide == -1 and (na(sinceHigh) or high > sinceHigh)
+        bool newTrough = lastSide == 1 and (na(sinceLow) or low < sinceLow)
+        if newPeak or newTrough
+            testLevel := newPeak ? high : low
+            testAtr := prior
+            testBar := (newPeak ? freshHigh : freshLow) and math.abs(testLevel - anchor) >= retreat ? bar_index : na
+bool retest = canRetest and not na(testBar) and not na(outsideBar) and regained and bar_index - outsideBar <= hourBars and bar_index - lastBar <= span
+
+// A daily watch is distinct from a normal rejection. Read *closed* hours
+// in chronological order. Freeze the first price even if that level is
+// broken later the very same day. Missing history leaves the close rule.
+bool watches = input.bool(false, "Early daily watches", tooltip="Optional lighter dots from closed hourly candles on 1D. These are unconfirmed and can fail before the daily close. Intraday charts are unchanged.")
+bool exceptional = high[1] - low[1] >= 2.0 * prior[1]
+int watch = 0
+float watchLevel = na
+float watchClose = na
+int watchTime = na
+if daily and bitcoin and watches
+    [hourStarts, hourHighs, hourLows, hourCloses] = request.security_lower_tf(syminfo.tickerid, "60", [time, high, low, close])
+    int hours = array.size(hourStarts)
+    if ready and spaced and exceptional and hours > 0
+        float hi = na
+        float lo = na
+        int above = 0
+        int below = 0
+        bool brokeHigh = false
+        bool brokeLow = false
+        bool failedHigh = false
+        bool failedLow = false
+        for j = 0 to hours - 1
+            int start = array.get(hourStarts, j)
+            int finish = start + 3600000
+            if start != time + j * 3600000 or finish > timenow or finish > time + 86400000
+                break
+            float h = array.get(hourHighs, j)
+            float l = array.get(hourLows, j)
+            float c = array.get(hourCloses, j)
+            if na(h) or na(l) or na(c)
+                break
+            hi := j == 0 ? h : math.max(hi, h)
+            lo := j == 0 ? l : math.min(lo, l)
+            brokeHigh := brokeHigh or c > ceiling
+            brokeLow := brokeLow or c < floorPrice
+            failedHigh := failedHigh or (below > 0 and c >= ceiling)
+            failedLow := failedLow or (above > 0 and c <= floorPrice)
+            below := brokeHigh and c < ceiling ? below + 1 : 0
+            above := brokeLow and c > floorPrice ? above + 1 : 0
+            bool turnHigh = not failedHigh and below >= 3 and hi - floorPrice >= leg and hi - c >= prior / 3.0
+            bool turnLow = not failedLow and above >= 3 and ceiling - lo >= leg and c - lo >= prior / 3.0
+            if turnHigh != turnLow
+                watch := turnHigh ? -1 : 1
+                watchLevel := turnHigh ? hi : lo
+                watchClose := c
+                watchTime := finish
+                break
+
+bool rejected = topNow or topNext or topLater or lowerHigh
+bool reclaimed = bottomNow or bottomNext or bottomLater or higherLow
+bool confirmed = barstate.isconfirmed and spaced and rejected != reclaimed
+bool early = watch != 0
+bool mainHigh = confirmed and rejected and allowHigh
+bool mainLow = confirmed and reclaimed and allowLow
+bool secondTest = barstate.isconfirmed and spaced and retest and not (mainHigh or mainLow or (rejected and reclaimed))
+bool top = early ? watch == -1 : mainHigh or (secondTest and lastSide == -1)
+bool bottom = early ? watch == 1 : mainLow or (secondTest and lastSide == 1)
+bool marked = top or bottom
+int waveLag = lowerHigh or higherLow ? waitBars : topLater or bottomLater ? 2 : topNext or bottomNext ? 1 : 0
+int lag = early ? 0 : secondTest ? bar_index - testBar : waveLag
+float level = early ? watchLevel : secondTest ? testLevel : top ? high[waveLag] : bottom ? low[waveLag] : na
+float decisionPrice = early ? watchClose : marked ? close : na
+int decisionTime = early ? watchTime : int(math.round(time_close / 1000.0)) * 1000
+float gap = 0.2 * (secondTest ? testAtr : prior[waveLag])
+if marked
+    canRetest := shortChart and not secondTest
+    outsideBar := na
+    testBar := na
+    lastBar := bar_index
+    lastSide := top ? -1 : 1
+    anchor := level
+    sinceHigh := na
+    sinceLow := na
+    if top
+        lastHigh := bar_index
+    else
+        lastLow := bar_index
+else
+    sinceHigh := na(sinceHigh) ? high : math.max(sinceHigh, high)
+    sinceLow := na(sinceLow) ? low : math.min(sinceLow, low)
+
+// Nothing is shifted to the wick bar. Exact prices and time are off-chart.
+plot(top ? level + gap : na, "Rejected high", early ? color.new(#EB5478, 50) : #EB5478, 3, plot.style_circles, display=display.pane)
+plot(bottom ? level - gap : na, "Reclaimed low", early ? color.new(#12BF99, 50) : #12BF99, 3, plot.style_circles, display=display.pane)
+plot(level, "Tested price", display=display.data_window)
+plot(decisionPrice, "Decision price", display=display.data_window)
+plot(marked ? hour(decisionTime, "UTC") * 100 + minute(decisionTime, "UTC") : na, "Decision UTC (HHMM)", precision=0, display=display.data_window)
+plot(marked ? lag : na, "Bars since extreme", precision=0, display=display.data_window)
+plot(marked ? (early ? 1 : 0) : na, "Early watch", precision=0, display=display.data_window)
+
+alertcondition(top and not early, "BTC high rejected", 'BTC Turns · {{ticker}} {{interval}} · High {{plot("Tested price")}} rejected at {{plot("Decision price")}}')
+alertcondition(bottom and not early, "BTC low reclaimed", 'BTC Turns · {{ticker}} {{interval}} · Low {{plot("Tested price")}} reclaimed at {{plot("Decision price")}}')
+alertcondition(early and top, "BTC daily high watch", 'BTC Turns · {{ticker}} · Early high watch {{plot("Tested price")}} at {{plot("Decision price")}}')
+alertcondition(early and bottom, "BTC daily low watch", 'BTC Turns · {{ticker}} · Early low watch {{plot("Tested price")}} at {{plot("Decision price")}}')

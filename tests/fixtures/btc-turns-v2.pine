@@ -1,0 +1,68 @@
+// This Pine Script code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © thelimabeanman
+
+//@version=6
+indicator("BTC Turns", shorttitle="BTC Turns", overlay=true, behind_chart=false)
+
+// Bitcoin only. A dot marks a rejected level, not a prediction about the next bar.
+bool bitcoin = syminfo.basecurrency == "BTC" or syminfo.basecurrency == "XBT"
+bool fast = timeframe.isintraday and not timeframe.isticks
+int seconds = timeframe.isticks ? 0 : timeframe.in_seconds()
+// Cap the lookback at 480 bars on sub-minute feeds.
+int span = fast ? math.max(8, math.ceil(28800.0 / math.max(60, seconds))) : 7
+int age = math.ceil(span / 4.0)
+int rest = fast ? math.ceil(span / 2.0) : 1
+
+// Freeze all thresholds before the extreme. On 5m the established closes
+// come from the first 6h of an 8h window, so the last few candles cannot create their own level.
+float prior = ta.atr(14)[1]
+float ceiling = ta.highest(high[1], span)
+float floorPrice = ta.lowest(low[1], span)
+float upper = fast ? ta.highest(close[age + 1], span - age) : math.min(close[1], close[2])
+float lower = fast ? ta.lowest(close[age + 1], span - age) : math.max(close[1], close[2])
+float leg = fast ? math.max(2.0 * prior, 0.02 * close[1]) : 2.0 * prior
+float retreat = fast ? math.max(prior, 0.005 * close[1]) : 0.5 * prior
+bool ready = bitcoin and seconds > 0 and bar_index >= span and prior > 0 and close[1] > 0
+bool freshHigh = ready and high > ceiling and high - floorPrice >= leg
+bool freshLow = ready and low < floorPrice and ceiling - low >= leg
+
+// An abrupt reversal can stand on its own. Ordinary moves have to
+// close through the established price on the other side of the test.
+bool snapHigh = fast ? high - close >= 2.0 * prior and close < close[1] : high - close >= 1.5 * prior
+bool snapLow = fast ? close - low >= 2.0 * prior and close > close[1] : close - low >= 1.5 * prior
+bool highNow = freshHigh and high - close >= retreat and (close < upper or snapHigh)
+bool lowNow = freshLow and close - low >= retreat and (close > lower or snapLow)
+
+// One more close may qualify. Keep the wick intact and clear the entire
+// candle. Only intraday tests also need the older range to be reclaimed.
+bool highNext = freshHigh[1] and high <= high[1] and close < low[1] and (not fast or close < upper[1]) and high[1] - close >= retreat[1]
+bool lowNext = freshLow[1] and low >= low[1] and close > high[1] and (not fast or close > lower[1]) and close - low[1] >= retreat[1]
+bool rejected = highNow or highNext
+bool reclaimed = lowNow or lowNext
+
+// Skip conflicting candidates, never mark neighboring bars and
+// suppress repeated intraday calls on the same side for half a window.
+var int lastHigh = na
+var int lastLow = na
+bool highReady = na(lastHigh) or bar_index - lastHigh > rest
+bool lowReady = na(lastLow) or bar_index - lastLow > rest
+bool spaced = (na(lastHigh) or bar_index - lastHigh > 1) and (na(lastLow) or bar_index - lastLow > 1)
+bool decision = barstate.isconfirmed and spaced and rejected != reclaimed
+bool top = decision and rejected and highReady
+bool bottom = decision and reclaimed and lowReady
+if top
+    lastHigh := bar_index
+if bottom
+    lastLow := bar_index
+
+// Keep the true level on the decision bar, even for a next-bar decision.
+bool later = (top and highNext) or (bottom and lowNext)
+float level = top ? (later ? high[1] : high) : bottom ? (later ? low[1] : low) : na
+float gap = 0.2 * (later ? prior[1] : prior)
+plot(top ? level + gap : na, "Rejected high", #EB5478, 3, plot.style_circles, display=display.pane)
+plot(bottom ? level - gap : na, "Reclaimed low", #12BF99, 3, plot.style_circles, display=display.pane)
+plot(level, "Tested price", display=display.data_window)
+plot(top or bottom ? (later ? 1 : 0) : na, "Bars since extreme", precision=0, display=display.data_window)
+
+alertcondition(top, "BTC high rejected", 'BTC Turns · {{ticker}} {{interval}} · High {{plot("Tested price")}} rejected at close {{close}}')
+alertcondition(bottom, "BTC low reclaimed", 'BTC Turns · {{ticker}} {{interval}} · Low {{plot("Tested price")}} reclaimed at close {{close}}')
