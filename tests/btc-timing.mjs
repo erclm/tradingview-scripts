@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { aggregate5m, decisions, step } from './btc-events.mjs';
 import { labels } from './btc-labels.mjs';
+import { interval, month, pct } from './btc-months.mjs';
 
 const load = name => JSON.parse(readFileSync(new URL(name, import.meta.url)));
 const { candles, funding } = load('btc-turns.json');
@@ -25,7 +26,6 @@ for (let i = 0; i < candles.length; i++) {
   }
 }
 
-const pct = x => Number.isFinite(x) ? Number((100 * x).toFixed(3)) : '';
 // Keep tiny losses distinguishable from zero in the individual trade ledger.
 const ledgerPct = x => Number.isFinite(x) ? Number((100 * x).toFixed(7)) : '';
 const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
@@ -37,31 +37,6 @@ const utc = t => new Date(t).toISOString().replace('.000Z', 'Z');
 const eventMode = process.argv.includes('--events'), exampleMode = process.argv.includes('--examples');
 assert.ok(!eventMode || !exampleMode);
 const output = [];
-
-// Resample entire calendar months, including quiet months, to keep signals
-// exposed to the same burst of volatility together. Descriptive intervals only.
-function interval(blocks) {
-  let state = 51991;
-  const resampled = [];
-  for (let i = 0; i < 4000; i++) {
-    let sum = 0, count = 0;
-    for (let j = 0; j < blocks.length; j++) {
-      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-      const block = blocks[Math.floor(state / 2 ** 32 * blocks.length)];
-      sum += block.sum;
-      count += block.count;
-    }
-    if (count) resampled.push(sum / count);
-  }
-  resampled.sort((a, b) => a - b);
-  const q = p => pct(resampled[Math.floor(p * resampled.length)]);
-  return [q(0.025), q(0.975)];
-}
-
-function month(t) {
-  const d = new Date(t);
-  return d.getUTCFullYear() * 12 + d.getUTCMonth();
-}
 
 function timing(e, k) {
   const i = (e.when - start) / step;

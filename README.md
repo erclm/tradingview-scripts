@@ -4,7 +4,7 @@ For Bitcoin, pair [**Cold Ribbon**](cold-ribbon.pine) with [**BTC Turns**](btc-t
 
 Paste [btc-turns.pine](btc-turns.pine) into a new TradingView indicator, save it and add it to the chart. Use one dot indicator at a time. The dot appears on the candle that confirmed the reaction. Open the Data Window for the tested level, decision price and UTC time. A higher high breaks a red level. A lower low breaks a green one. The dots remain visible either way.
 
-**Start with 15m for local levels or 4h for larger swings.** In the recent [Bitcoin replay](BTC-TURNS.md), 15m had fewer broken levels than 5m. Both marked the December 5 low 2.76% into the rebound. Standard daily confirmation came 13.74% up. Early daily watches are optional and off by default. Trading every dot lost money after costs on all four intervals in the recent sample.
+**Start with 15m for local levels or 4h for larger swings.** In the recent [Bitcoin replay](BTC-TURNS.md), 15m had fewer broken levels than 5m. Both marked the December 5 low 2.76% into the rebound. Standard daily confirmation came 13.74% up. Early daily watches are optional and off by default. Trading every dot lost money after costs on all four intervals in the recent sample. Neither 5m nor 15m showed a clear improvement in level survival over [similar bounces without a dot](BTC-TURNS.md#does-the-dot-add-information-beyond-the-bounce).
 
 ## Published Auto indicators
 

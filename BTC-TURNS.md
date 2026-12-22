@@ -55,6 +55,21 @@ Binance BTCUSDT USDⓈ-M perpetual, January 2025 through November 2026 UTC. A le
 - **4h** found 39 of 70 larger turns, up from 22. It also had 33 more breaks. Median time increased from 230 to 315 minutes, despite slightly less price movement before the dot. The extra calls include slower confirmations.
 - **1D** retains the old rule by default. Only **one of seven** early watches held a week in the recent data. Two broke before the day closed. Enabling watches locks the first watch in place and can suppress a later dot on that day or the next one.
 
+### Does the dot add information beyond the bounce?
+
+A large reversal has a head start on holding the level. The [matched comparison](tests/results/btc-matched.csv) tests this by looking for similar price reactions that had no dot. It uses the recent window only. Each row below compares the same subset of marked decisions against its matches.
+
+| Chart | Matched dots | Held with dot | Held without dot | Reached move with dot | Reached move without dot | Net with dot | Net without dot |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 5m | 208 / 244 | 67.3% | 70.4% | 39.9% | 42.9% | −0.248% | −0.117% |
+| 15m | 214 / 291 | 79.0% | 75.5% | 37.4% | 40.8% | −0.176% | −0.229% |
+
+**Neither chart showed a clear improvement in level survival over a similar bounce.** The 5m difference was −3.0 percentage points with a descriptive 95% interval of −7.6 to +0.7. The 15m difference was +3.5 points with an interval of −4.2 to +10.9. Both had fewer additional 0.5% moves before a breach from the delayed entry than their controls.
+
+The [matching code](tests/btc-matched.mjs) starts with a new one-hour high or low that stayed intact until the comparison close. It requires the same year, side, chart interval, elapsed bars and five-minute wick timing, at least a day apart. It selects up to three neighbors using Euclidean distance in the logarithms of percentage reversal, prior ATR as a fraction of price and percentage distance from the opposite eight-hour extreme. No feature ratio may exceed 1.25 in either direction. Matching uses no subsequent price outcomes.
+
+There were 394 distinct controls on 5m and 438 on 15m. Each matched dot gets equal weight. The median ratio of the marked reversal to its controls was 1.029 and 1.041, respectively. Controls can come from later dates in the same year and can be reused. Intervals resample months of marked decisions and ignore shared controls. This is a retrospective diagnostic. It cannot estimate outcomes for unmatched dots or prove that a signal caused a difference.
+
 ### What if every dot is traded?
 
 Long after lows and short after highs. The inverse changes direction at the same prices and still pays both fills. The simulation uses one unit of unleveraged exposure per decision. All figures are arithmetic mean returns per trade except the win rate and the interval around the mean.
@@ -105,7 +120,9 @@ npm run test:btc
 npm run audit:btc-turns
 npm test
 node btc-timing.mjs --events > btc-timing-events.csv
+node btc-matched.mjs
+node btc-matched.mjs --pairs > btc-control-pairs.csv
 node btc-timing.mjs --examples > btc-december-examples.csv
 ```
 
-The event file includes every eligible recent decision, entry, exit and outcome. The examples file contains the separate December levels and timestamps. For the original comparison with Crayon, see the [archived replay](BTC-TURNS-V2.md).
+The event file includes every eligible recent decision, entry, exit and outcome. The pairs file links each short-chart decision to its individual controls, with blank control fields for unmatched decisions. The examples file contains the separate December levels and timestamps. For the original comparison with Crayon, see the [archived replay](BTC-TURNS-V2.md).
